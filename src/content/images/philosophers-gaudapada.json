@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "philosophers", "id": "gaudapada" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a9/Shri_Gaudapadacharya_Statue.jpg/960px-Shri_Gaudapadacharya_Statue.jpg",
+  "license": "CC BY-SA 3.0",
+  "attribution": "Ashok Prabhu",
+  "source": "https://commons.wikimedia.org/wiki/File:Shri_Gaudapadacharya_Statue.jpg",
+  "status": "draft"
+}

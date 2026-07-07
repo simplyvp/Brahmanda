@@ -2,9 +2,13 @@
 import Base from '../layouts/Base.astro';
 ---
 
-<Base title="Devata · Darshana — Indian religion and spirituality">
+<Base title="Brahmāṇḍa — the gods, and the ways of seeing">
   <main id="doors">
     <canvas id="gl" aria-hidden="true"></canvas>
+
+    <header id="mark">
+      <span class="pill wordmark">brahmāṇḍa <em>ब्रह्माण्ड</em></span>
+    </header>
 
     <a class="door left" href="/religion" data-side="-1">
       <div class="door-inner">
@@ -27,7 +31,7 @@ import Base from '../layouts/Base.astro';
     </a>
 
     <div class="seam" aria-hidden="true"><span>ॐ</span></div>
-    <footer class="pill" id="foot">one tradition · two rivers · choose a door</footer>
+    <footer class="pill" id="foot">the cosmic egg · two rivers · choose a door</footer>
   </main>
 </Base>
 
@@ -51,11 +55,24 @@ import Base from '../layouts/Base.astro';
     color: inherit;
     outline: none;
   }
+  #mark {
+    position: absolute;
+    top: 1.1rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 7;
+  }
+  .wordmark { color: var(--ink); font-size: 0.74rem; }
+  .wordmark em { font-style: normal; color: #c9b98f; font-family: var(--serif); font-size: 0.95rem; letter-spacing: 0; text-transform: none; }
+
   .door-inner {
     max-width: 30rem;
-    padding: 2rem;
+    padding: 2.6rem 2.8rem;
     text-align: center;
     transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+    /* scrim so the shader can never wash the copy out */
+    background: radial-gradient(closest-side, rgba(4, 3, 6, 0.62) 0%, rgba(4, 3, 6, 0.34) 62%, transparent 100%);
+    border-radius: 32px;
   }
   .door:hover .door-inner, .door:focus-visible .door-inner { transform: translateY(-8px); }
 
@@ -82,34 +99,38 @@ import Base from '../layouts/Base.astro';
 
   .tag {
     font-family: var(--mono);
-    font-size: 0.68rem;
-    letter-spacing: 0.4em;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.42em;
     text-transform: uppercase;
-    color: var(--ink-dim);
+    color: #ded5c2;
     margin-bottom: 1.4rem;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.8);
   }
+  .right .tag { color: #d3ddef; }
   .sub {
-    font-size: 0.92rem;
-    line-height: 1.7;
-    color: #a89f8d;
-    opacity: 0;
-    transform: translateY(8px);
-    transition: opacity 0.6s 0.05s, transform 0.6s 0.05s;
+    font-size: 0.97rem;
+    line-height: 1.75;
+    color: #ddd4c1;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.75);
+    transition: color 0.5s;
     margin-bottom: 1.4rem;
   }
-  .right .sub { color: #97a2b5; }
+  .right .sub { color: #ccd6e8; }
+  .door:hover .sub { color: #f3ecdb; }
+  .right:hover .sub { color: #e7eefb; }
   .enter {
     font-family: var(--mono);
-    font-size: 0.66rem;
+    font-size: 0.68rem;
+    font-weight: 600;
     letter-spacing: 0.22em;
     text-transform: uppercase;
-    opacity: 0;
-    transition: opacity 0.6s 0.15s;
+    opacity: 0.85;
+    transition: opacity 0.4s, letter-spacing 0.5s;
   }
-  .left .enter { color: #e8a75c; }
-  .right .enter { color: #8fb0e8; }
-  .door:hover .sub, .door:hover .enter,
-  .door:focus-visible .sub, .door:focus-visible .enter { opacity: 1; transform: none; }
+  .left .enter { color: #f2b269; }
+  .right .enter { color: #a3c2f5; }
+  .door:hover .enter, .door:focus-visible .enter { opacity: 1; letter-spacing: 0.3em; }
 
   .seam {
     position: absolute;

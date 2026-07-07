@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "philosophers", "id": "adi-shankara" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e3/Raja_Ravi_Varma_-_Sankaracharya.jpg/960px-Raja_Ravi_Varma_-_Sankaracharya.jpg",
+  "license": "Public domain",
+  "attribution": "Raja Ravi Varma (1848-1906)",
+  "source": "https://commons.wikimedia.org/wiki/File:Raja_Ravi_Varma_-_Sankaracharya.jpg",
+  "status": "draft"
+}

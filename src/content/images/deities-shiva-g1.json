@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "deities", "id": "shiva" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/bf/Shiva_as_the_Lord_of_Dance_LACMA_edit.jpg/960px-Shiva_as_the_Lord_of_Dance_LACMA_edit.jpg",
+  "license": "Public domain",
+  "attribution": "Shiva as the Lord of Dance, Chola dynasty bronze; Los Angeles County Museum of Art",
+  "source": "https://commons.wikimedia.org/wiki/File:Shiva_as_the_Lord_of_Dance_LACMA_edit.jpg",
+  "status": "draft"
+}

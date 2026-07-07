@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "philosophers", "id": "nagarjuna" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/7/7a/Tsapa_Namgyal_-_The_Teacher_and_Philosopher_Nagarjuna_-_Walters_543008.jpg",
+  "license": "Public domain",
+  "attribution": "Tsapa Namgyal, Walters Art Museum",
+  "source": "https://commons.wikimedia.org/wiki/File:Tsapa_Namgyal_-_The_Teacher_and_Philosopher_Nagarjuna_-_Walters_543008.jpg",
+  "status": "draft"
+}

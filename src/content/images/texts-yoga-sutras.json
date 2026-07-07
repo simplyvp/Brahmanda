@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "texts", "id": "yoga-sutras" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/43/Yogasutra_with_Patanjali%27s_bhasya%2C_Sanskrit%2C_Devanagari_script%2C_sample_page_f3v.jpg/960px-Yogasutra_with_Patanjali%27s_bhasya%2C_Sanskrit%2C_Devanagari_script%2C_sample_page_f3v.jpg",
+  "license": "CC BY-SA 4.0",
+  "attribution": "Ms Sarah Welch",
+  "source": "https://commons.wikimedia.org/wiki/File:Yogasutra_with_Patanjali's_bhasya,_Sanskrit,_Devanagari_script,_sample_page_f3v.jpg",
+  "status": "draft"
+}

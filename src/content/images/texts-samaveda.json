@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "texts", "id": "samaveda" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/66/1672_CE_manuscript_copy%2C_10th_century_BCE_Samaveda_Kauthuma_Samhita_Veyagana%2C_Schoyen_Collection_Norway.jpg/960px-1672_CE_manuscript_copy%2C_10th_century_BCE_Samaveda_Kauthuma_Samhita_Veyagana%2C_Schoyen_Collection_Norway.jpg",
+  "license": "CC BY-SA 4.0",
+  "attribution": "Ms Sarah Welch",
+  "source": "https://commons.wikimedia.org/wiki/File:1672_CE_manuscript_copy,_10th_century_BCE_Samaveda_Kauthuma_Samhita_Veyagana,_Schoyen_Collection_Norway.jpg",
+  "status": "draft"
+}

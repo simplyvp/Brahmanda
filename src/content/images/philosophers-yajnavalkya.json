@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "philosophers", "id": "yajnavalkya" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/07/Yajnavalkya_and_Janaka.jpg/960px-Yajnavalkya_and_Janaka.jpg",
+  "license": "CC BY-SA 3.0",
+  "attribution": "S. P. Kirusnamurthy",
+  "source": "https://commons.wikimedia.org/wiki/File:Yajnavalkya_and_Janaka.jpg",
+  "status": "draft"
+}

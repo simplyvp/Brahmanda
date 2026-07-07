@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "philosophers", "id": "vivekananda" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/80/Swami_Vivekananda_1893_Scanned_Image.jpg/960px-Swami_Vivekananda_1893_Scanned_Image.jpg",
+  "license": "Public domain",
+  "attribution": "Thomas Harrison, Chicago, 1893",
+  "source": "https://commons.wikimedia.org/wiki/File:Swami_Vivekananda_1893_Scanned_Image.jpg",
+  "status": "draft"
+}

@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "deities", "id": "devi" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d7/India%2C_Calcutta%2C_Kalighat_painting%2C_19th_century_-_Kali_-_2003.116_-_Cleveland_Museum_of_Art.jpg/960px-India%2C_Calcutta%2C_Kalighat_painting%2C_19th_century_-_Kali_-_2003.116_-_Cleveland_Museum_of_Art.jpg",
+  "license": "CC0",
+  "attribution": "Kali, Kalighat painting, 19th century; Cleveland Museum of Art",
+  "source": "https://commons.wikimedia.org/wiki/File:India,_Calcutta,_Kalighat_painting,_19th_century_-_Kali_-_2003.116_-_Cleveland_Museum_of_Art.jpg",
+  "status": "draft"
+}

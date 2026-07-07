@@ -4,6 +4,8 @@ sanskrit: हनुमान्
 epithet: The Devoted Servant
 tier: 2
 glyph: /glyphs/hanuman.svg
+loka: bhuloka
+lokaNote: A chiranjivi — vowed to remain on earth for as long as Rama's name is spoken.
 status: draft
 ---
 

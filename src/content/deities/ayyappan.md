@@ -4,6 +4,8 @@ sanskrit: അയ്യപ്പൻ
 epithet: Lord of Sabarimala
 tier: 2
 glyph: /glyphs/ayyappan.svg
+loka: bhuloka
+lokaNote: Sabarimala, in the hills of Kerala, is his earthly abode.
 status: draft
 ---
 

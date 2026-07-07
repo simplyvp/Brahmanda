@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "philosophers", "id": "buddha" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4b/Gandharan_-_Seated_Buddha_in_the_Attitude_of_Preaching_-_Walters_25123.jpg/960px-Gandharan_-_Seated_Buddha_in_the_Attitude_of_Preaching_-_Walters_25123.jpg",
+  "license": "Public domain",
+  "attribution": "Gandharan sculptor (2nd-3rd century CE), Walters Art Museum",
+  "source": "https://commons.wikimedia.org/wiki/File:Gandharan_-_Seated_Buddha_in_the_Attitude_of_Preaching_-_Walters_25123.jpg",
+  "status": "draft"
+}

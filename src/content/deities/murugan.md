@@ -4,6 +4,8 @@ sanskrit: कार्त्तिकेय
 epithet: Lord of the Hills
 tier: 2
 glyph: /glyphs/murugan.svg
+loka: svarloka
+lokaNote: As deva-senapati he commands the armies of Svarloka; his six Arupadai Veedu abodes stand on earth, in Tamil country.
 status: draft
 ---
 

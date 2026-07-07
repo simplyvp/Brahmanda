@@ -1,0 +1,336 @@
+---
+/**
+ * DeityPanel — the shared detail drawer for deities and forms.
+ *
+ * Self-contained: fetches all visible content itself and renders one hidden
+ * <section data-sheet="…"> per entity. Any element anywhere on the page with
+ * data-sheet-open="deities/x" or data-sheet-open="forms/y" opens that sheet
+ * (event delegation, bubble phase — pages can stopPropagation in capture
+ * phase to suppress, e.g. after a canvas drag).
+ */
+import { render, getCollection } from 'astro:content';
+import { getVisible, SHOW_DRAFTS } from '../lib/content';
+
+const deities = await getVisible('deities');
+const forms = await getVisible('forms');
+const stories = await getVisible('stories');
+const temples = await getVisible('temples');
+const images = await getVisible('images');
+const lokas = await getVisible('lokas');
+const traditions = await getCollection('traditions');
+
+const traditionName = new Map(traditions.map((t) => [t.id, t.data.name]));
+const lokaName = new Map(lokas.map((l) => [l.id, l.data.name]));
+const imageFor = new Map<string, (typeof images)[number]['data']>();
+for (const i of images) {
+  const key = `${i.data.target.collection}/${i.data.target.id}`;
+  if (!imageFor.has(key)) imageFor.set(key, i.data); // first image = primary
+}
+
+async function sheetFor(kind: 'deity' | 'form', entry: (typeof deities)[number] | (typeof forms)[number]) {
+  const key = kind === 'deity' ? 'deity' : 'form';
+  const own = stories.filter((s) => (s.data as any)[key]?.id === entry.id);
+  const groups = new Map<string, typeof own>();
+  for (const s of own) {
+    const gk = s.data.variantGroup ?? `single:${s.id}`;
+    if (!groups.has(gk)) groups.set(gk, []);
+    groups.get(gk)!.push(s);
+  }
+  return {
+    id: `${kind === 'deity' ? 'deities' : 'forms'}/${entry.id}`,
+    entry,
+    kind,
+    Content: (await render(entry)).Content,
+    image: imageFor.get(`${kind === 'deity' ? 'deities' : 'forms'}/${entry.id}`),
+    storyGroups: await Promise.all(
+      [...groups.values()].map((g) =>
+        Promise.all(g.map(async (s) => ({ story: s, Content: (await render(s)).Content }))),
+      ),
+    ),
+    temples: await Promise.all(
+      temples
+        .filter((t) => (t.data as any)[key]?.id === entry.id)
+        .map(async (t) => ({ temple: t, Content: (await render(t)).Content })),
+    ),
+    childForms:
+      kind === 'deity'
+        ? forms.filter((f) => f.data.deity.id === entry.id).sort((a, b) => (a.data.order ?? 0) - (b.data.order ?? 0))
+        : [],
+  };
+}
+
+const sheets = [
+  ...(await Promise.all(deities.map((d) => sheetFor('deity', d)))),
+  ...(await Promise.all(forms.map((f) => sheetFor('form', f)))),
+];
+---
+
+<aside id="panel" hidden>
+  <div class="panel-scroll">
+    <button class="pill" id="panel-close">close</button>
+
+    {sheets.map((p) => {
+      const Body = p.Content;
+      const d = p.entry.data as any;
+      return (
+        <section class="sheet" data-sheet={p.id} hidden>
+          {p.image && (
+            <figure class="hero">
+              <img src={p.image.src} alt={d.name} loading="lazy" />
+              <figcaption>
+                {p.image.attribution} · {p.image.license} ·{' '}
+                <a href={p.image.source} target="_blank" rel="noreferrer">source</a>
+              </figcaption>
+            </figure>
+          )}
+          <header class="sheet-head">
+            {!p.image && <img src={d.glyph} alt="" width="52" height="52" />}
+            <div>
+              <p class="eyebrow">
+                {p.kind === 'deity' ? (d.tier === 1 ? 'deity' : 'deity · wider pantheon') : `${d.group ?? 'form'} · ${String(d.order ?? 0).padStart(2, '0')}`}
+                {d.sanskrit && <span class="sk">{d.sanskrit}</span>}
+              </p>
+              <h1>{d.name}</h1>
+              <p class="meta-line">
+                {p.kind === 'deity' ? d.epithet : d.represents}
+                {p.kind === 'deity' && d.loka && (
+                  <span class="loka-chip">⌂ {lokaName.get(d.loka.id) ?? d.loka.id}</span>
+                )}
+                {SHOW_DRAFTS && d.status === 'draft' && <span class="badge-draft">draft</span>}
+              </p>
+            </div>
+          </header>
+
+          {p.kind === 'deity' && d.lokaNote && <p class="loka-note">{d.lokaNote}</p>}
+
+          <div class="prose"><Body /></div>
+
+          {p.kind === 'form' && d.iconography && (
+            <p class="iconography"><span>iconography</span>{d.iconography}</p>
+          )}
+          {p.kind === 'form' && d.listVariantNote && (
+            <div class="variant-note">
+              <span class="eyebrow">list variant</span>
+              <p>{d.listVariantNote}</p>
+            </div>
+          )}
+
+          {p.childForms.length > 0 && (
+            <>
+              <h2 class="rule">forms</h2>
+              <div class="chips">
+                {p.childForms.map((f) => (
+                  <button class="chip" data-sheet-open={`forms/${f.id}`}>{f.data.name}</button>
+                ))}
+              </div>
+            </>
+          )}
+
+          {p.storyGroups.length > 0 && <h2 class="rule">stories</h2>}
+          {p.storyGroups.map((group) => (
+            <div class:list={['story-group', { conflict: group.length > 1 }]}>
+              {group.length > 1 && (
+                <p class="conflict-note">Traditions tell this differently — versions shown side by side, none preferred.</p>
+              )}
+              <div class="story-cards">
+                {group.map((s) => {
+                  const StoryBody = s.Content;
+                  return (
+                    <article class="card">
+                      <p class="eyebrow">
+                        {traditionName.get(s.story.data.tradition.id) ?? s.story.data.tradition.id}
+                        {SHOW_DRAFTS && s.story.data.status === 'draft' && <span class="badge-draft">draft</span>}
+                      </p>
+                      <h3>{s.story.data.title}</h3>
+                      <div class="prose small"><StoryBody /></div>
+                      <p class="cite">{s.story.data.citation}</p>
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+
+          <h2 class="rule">temples</h2>
+          {p.temples.length === 0 ? (
+            <p class="pending">temple documentation pending — no temple is listed here until one is verified against sources.</p>
+          ) : (
+            <div class="temple-cards">
+              {p.temples.map((t) => {
+                const TempleBody = t.Content;
+                return (
+                  <article class="card">
+                    <p class="eyebrow">
+                      {[t.temple.data.place, t.temple.data.state ?? t.temple.data.country].filter(Boolean).join(', ')}
+                      {SHOW_DRAFTS && t.temple.data.status === 'draft' && <span class="badge-draft">draft</span>}
+                    </p>
+                    <h3>{t.temple.data.name}</h3>
+                    <div class="prose small"><TempleBody /></div>
+                    <p class="cite">sources: {t.temple.data.sources.join(' · ')}</p>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      );
+    })}
+  </div>
+</aside>
+
+<style>
+  #panel {
+    position: fixed;
+    top: 0; right: 0; bottom: 0;
+    width: min(580px, 94vw);
+    z-index: 30;
+    background: color-mix(in srgb, var(--bg-raise) 94%, transparent);
+    border-left: 1px solid var(--line);
+    backdrop-filter: blur(14px);
+    box-shadow: -30px 0 80px rgba(0, 0, 0, 0.55);
+    animation: panel-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @keyframes panel-in { from { transform: translateX(40px); opacity: 0; } }
+  .panel-scroll { height: 100%; overflow-y: auto; padding: 1.25rem 1.5rem 4rem; }
+  #panel-close { position: sticky; top: 0; z-index: 2; }
+
+  .sheet { margin-top: 1.2rem; }
+  .hero { margin: 0 0 1.2rem; border-radius: 14px; overflow: hidden; border: 1px solid var(--hair); }
+  .hero img { width: 100%; max-height: 300px; object-fit: cover; display: block; }
+  .hero figcaption {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    letter-spacing: 0.06em;
+    color: #7d7461;
+    padding: 0.45rem 0.7rem;
+    background: rgba(0, 0, 0, 0.25);
+  }
+  .hero a { color: #9c8f74; }
+
+  .sheet-head { display: flex; gap: 1rem; align-items: flex-start; margin-bottom: 1.25rem; }
+  .sheet-head img { opacity: 0.9; margin-top: 0.3rem; }
+  .sheet h1 { font-family: var(--serif); font-weight: 500; font-size: 2.2rem; line-height: 1.05; margin: 0.15rem 0 0.4rem; }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;
+  }
+  .sk { font-family: var(--serif); text-transform: none; letter-spacing: 0; font-size: 0.9rem; color: var(--ink-dim); }
+  .meta-line { color: var(--ink-dim); font-size: 0.85rem; line-height: 1.5; display: flex; gap: 0.5rem; align-items: baseline; flex-wrap: wrap; }
+  .loka-chip {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #c9b98f;
+    border: 1px solid #3d3628;
+    border-radius: 999px;
+    padding: 0.12rem 0.55rem;
+  }
+  .loka-note {
+    font-size: 0.8rem;
+    color: #b0a692;
+    font-style: italic;
+    border-left: 2px solid var(--line);
+    padding-left: 0.9rem;
+    margin-bottom: 1rem;
+    line-height: 1.6;
+  }
+
+  .prose :global(p) { line-height: 1.65; margin: 0 0 0.9rem; color: #d5cec0; font-size: 0.95rem; }
+  .prose.small :global(p) { font-size: 0.85rem; color: #c6bfb1; }
+  .prose :global(strong) { color: var(--ink); font-weight: 600; }
+
+  .iconography {
+    font-size: 0.83rem; color: var(--ink-dim);
+    border-left: 2px solid var(--line);
+    padding-left: 0.9rem; margin: 1.1rem 0; line-height: 1.55;
+  }
+  .iconography span {
+    display: block;
+    font-family: var(--mono);
+    font-size: 0.6rem; letter-spacing: 0.18em; text-transform: uppercase;
+    margin-bottom: 0.25rem;
+  }
+  .variant-note { border: 1px solid color-mix(in srgb, var(--amber) 30%, transparent); border-radius: 10px; padding: 0.85rem 1rem; margin: 1.1rem 0; }
+  .variant-note p { font-size: 0.85rem; line-height: 1.55; color: #d5cec0; margin-top: 0.35rem; }
+
+  h2.rule {
+    font-family: var(--mono);
+    font-size: 0.64rem; letter-spacing: 0.2em; text-transform: uppercase;
+    color: var(--ink-dim);
+    display: flex; align-items: center; gap: 0.8rem;
+    margin: 1.8rem 0 0.9rem;
+  }
+  h2.rule::after { content: ''; flex: 1; height: 1px; background: var(--hair); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+  .chip {
+    font-family: var(--serif); font-size: 0.95rem;
+    color: #d5cec0;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--hair);
+    border-radius: 999px;
+    padding: 0.3rem 0.9rem;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .chip:hover { border-color: #51483a; color: var(--ink); }
+
+  .conflict-note { font-size: 0.78rem; color: var(--amber); font-family: var(--mono); letter-spacing: 0.04em; margin-bottom: 0.6rem; }
+  .story-cards { display: grid; gap: 0.8rem; }
+  @media (min-width: 900px) { .story-group.conflict .story-cards { grid-template-columns: 1fr 1fr; } }
+  .story-group { margin-bottom: 1.2rem; }
+
+  .card { border: 1px solid var(--hair); border-radius: 12px; padding: 1rem 1.1rem; background: rgba(0, 0, 0, 0.18); }
+  .card h3 { font-family: var(--serif); font-weight: 500; font-size: 1.1rem; margin: 0.45rem 0 0.6rem; }
+  .cite { font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.05em; color: #7d7461; line-height: 1.6; }
+  .temple-cards { display: grid; gap: 0.8rem; }
+  .pending {
+    font-family: var(--mono);
+    font-size: 0.72rem; letter-spacing: 0.06em;
+    color: var(--ink-dim);
+    border: 1px dashed var(--line);
+    border-radius: 10px;
+    padding: 0.9rem 1rem;
+    line-height: 1.7;
+  }
+</style>
+
+<script>
+  import { chime } from '../scripts/sound';
+
+  const panel = document.getElementById('panel')!;
+  const sheets = [...panel.querySelectorAll<HTMLElement>('[data-sheet]')];
+
+  const openSheet = (id: string) => {
+    sheets.forEach((s) => (s.hidden = s.dataset.sheet !== id));
+    panel.hidden = false;
+    panel.querySelector('.panel-scroll')!.scrollTop = 0;
+    chime();
+  };
+  const closePanel = () => (panel.hidden = true);
+
+  // bubble-phase delegation: any [data-sheet-open] anywhere opens its sheet.
+  // Pages suppress this (e.g. after a canvas drag) via capture-phase stopPropagation.
+  document.addEventListener('click', (e) => {
+    const t = (e.target as HTMLElement).closest<HTMLElement>('[data-sheet-open]');
+    if (!t) return;
+    openSheet(t.dataset.sheetOpen!);
+  });
+
+  document.getElementById('panel-close')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    closePanel();
+  });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') closePanel(); });
+
+  // let pages listen for opens (e.g. to fly the camera)
+  document.addEventListener('click', (e) => {
+    const t = (e.target as HTMLElement).closest<HTMLElement>('[data-sheet-open]');
+    if (t) document.dispatchEvent(new CustomEvent('sheet-opened', { detail: t.dataset.sheetOpen }));
+  });
+</script>

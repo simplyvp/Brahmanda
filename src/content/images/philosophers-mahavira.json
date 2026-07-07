@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "philosophers", "id": "mahavira" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Kalpasutra_Mahavira_Nirvana.jpg/960px-Kalpasutra_Mahavira_Nirvana.jpg",
+  "license": "Public domain",
+  "attribution": "Unknown artist, Kalpasutra manuscript",
+  "source": "https://commons.wikimedia.org/wiki/File:Kalpasutra_Mahavira_Nirvana.jpg",
+  "status": "draft"
+}

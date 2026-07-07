@@ -1,0 +1,463 @@
+---
+import { render, getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import DeityPanel from '../../components/DeityPanel.astro';
+import MayaImage from '../../components/MayaImage.astro';
+import { getVisible, SHOW_DRAFTS } from '../../lib/content';
+
+export async function getStaticPaths() {
+  const deities = await getVisible('deities');
+  return deities
+    .filter((d) => d.data.tier === 1)
+    .map((d) => ({ params: { deity: d.id } }));
+}
+
+const { deity: deityId } = Astro.params;
+const deities = await getVisible('deities');
+const deity = deities.find((d) => d.id === deityId)!;
+
+const forms = (await getVisible('forms'))
+  .filter((f) => f.data.deity.id === deity.id)
+  .sort((a, b) => (a.data.order ?? 0) - (b.data.order ?? 0));
+const stories = (await getVisible('stories')).filter((s) => s.data.deity?.id === deity.id);
+const temples = (await getVisible('temples')).filter((t) => t.data.deity?.id === deity.id);
+const images = await getVisible('images');
+const lokas = await getVisible('lokas');
+const traditions = await getCollection('traditions');
+
+const traditionName = new Map(traditions.map((t) => [t.id, t.data.name]));
+const loka = deity.data.loka ? lokas.find((l) => l.id === deity.data.loka!.id) : undefined;
+
+/* every image that shows this deity or one of its forms — the gallery set */
+const formIds = new Set(forms.map((f) => f.id));
+const galleryImages = images
+  .filter(
+    (i) =>
+      (i.data.target.collection === 'deities' && i.data.target.id === deity.id) ||
+      (i.data.target.collection === 'forms' && formIds.has(i.data.target.id)),
+  )
+  .map((i) => ({
+    src: i.data.src,
+    attribution: i.data.attribution,
+    license: i.data.license,
+    source: i.data.source,
+    label:
+      i.data.target.collection === 'forms'
+        ? forms.find((f) => f.id === i.data.target.id)?.data.name ?? deity.data.name
+        : deity.data.name,
+  }));
+
+const heroImage = galleryImages[0];
+const Body = (await render(deity)).Content;
+
+const storyGroups = (() => {
+  const groups = new Map<string, typeof stories>();
+  for (const s of stories) {
+    const gk = s.data.variantGroup ?? `single:${s.id}`;
+    if (!groups.has(gk)) groups.set(gk, []);
+    groups.get(gk)!.push(s);
+  }
+  return groups;
+})();
+const renderedStories = await Promise.all(
+  [...storyGroups.values()].map((g) =>
+    Promise.all(g.map(async (s) => ({ story: s, Content: (await render(s)).Content }))),
+  ),
+);
+const renderedTemples = await Promise.all(
+  temples.map(async (t) => ({ temple: t, Content: (await render(t)).Content })),
+);
+
+const formImageFor = new Map<string, string>();
+for (const i of images) {
+  if (i.data.target.collection === 'forms' && formIds.has(i.data.target.id) && !formImageFor.has(i.data.target.id)) {
+    formImageFor.set(i.data.target.id, i.data.src);
+  }
+}
+
+/* the page inherits the mood of the deity's abode */
+const ABODE_TINTS: Record<string, { a: string; b: string; glow: string }> = {
+  vaikuntha: { a: '#171030', b: '#0a0718', glow: '#c9b6f0' },
+  kailasa: { a: '#101c26', b: '#070d13', glow: '#a8ccdf' },
+  manidvipa: { a: '#260f1e', b: '#12060e', glow: '#e08fb8' },
+  svananda: { a: '#26160a', b: '#120a04', glow: '#e8b45c' },
+  satyaloka: { a: '#2a2210', b: '#131006', glow: '#e9d9a8' },
+};
+const tint = ABODE_TINTS[loka?.id ?? ''] ?? { a: '#1a1420', b: '#0c0910', glow: '#d8cfb8' };
+
+const galleryJson = JSON.stringify(galleryImages);
+---
+
+<Base title={`Brahmāṇḍa — ${deity.data.name}`}>
+  <div id="abode-bg" aria-hidden="true" style={`--ta:${tint.a};--tb:${tint.b}`}></div>
+
+  <header id="chrome-top">
+    <a class="pill" href="/religion">← loka yātrā</a>
+    <span class="pill wordmark">brahmāṇḍa <em>{deity.data.name.toLowerCase()}</em></span>
+    <span class="chrome-spacer"></span>
+    <a class="pill" href="/religion/web">pantheon web ⌘</a>
+    <button class="pill" data-sound-toggle>sound · off</button>
+    {SHOW_DRAFTS && <a class="pill" href="/review">review drafts</a>}
+  </header>
+
+  <main id="deity-page">
+    <section class="hero">
+      {heroImage && (
+        <MayaImage class="hero-img" src={heroImage.src} alt={deity.data.name} eager />
+      )}
+      <div class="hero-scrim" aria-hidden="true"></div>
+      <div class="hero-copy">
+        <p class="dev">{deity.data.sanskrit}</p>
+        <h1>{deity.data.name}</h1>
+        <p class="tag">
+          {deity.data.epithet}
+          {SHOW_DRAFTS && deity.data.status === 'draft' && <span class="badge-draft">draft</span>}
+        </p>
+        {loka && (
+          <a class="pill loka-pill" href={`/religion#band-${loka.data.zone === 'beyond' ? 'crown' : loka.id}`}>
+            ⌂ {loka.data.name} — {loka.data.zone === 'beyond' ? 'beyond the fourteen' : loka.data.residents}
+          </a>
+        )}
+        {deity.data.lokaNote && <p class="loka-note">{deity.data.lokaNote}</p>}
+      </div>
+      {heroImage && (
+        <p class="hero-credit">{heroImage.attribution} · {heroImage.license} · <a href={heroImage.source} target="_blank" rel="noreferrer">source</a></p>
+      )}
+      <p class="scroll-cue" aria-hidden="true">↓</p>
+    </section>
+
+    <section class="essence">
+      <div class="prose reveal"><Body /></div>
+    </section>
+
+    {galleryImages.length >= 3 && (
+      <section class="gallery">
+        <header class="section-head reveal">
+          <p class="eyebrow">darśana · the gallery</p>
+          <h2>Seeing {deity.data.name}</h2>
+          <p class="section-sub">drag to turn the ring — every image is licensed, credited below as it faces you</p>
+        </header>
+        <canvas id="ring" data-gallery={galleryJson}></canvas>
+        <p id="ring-credit" class="hero-credit static"></p>
+      </section>
+    )}
+
+    {forms.length > 0 && (
+      <section class="forms-band">
+        <header class="section-head reveal">
+          <p class="eyebrow">{forms[0].data.group ?? 'forms'}</p>
+          <h2>The Forms</h2>
+        </header>
+        <div class="forms-row">
+          {forms.map((f) => (
+            <button class="form-card reveal" data-sheet-open={`forms/${f.id}`}>
+              <span class="fc-img">
+                {formImageFor.get(f.id)
+                  ? <img src={formImageFor.get(f.id)} alt={f.data.name} loading="lazy" />
+                  : <img class="mark" src={f.data.glyph} alt="" loading="lazy" />}
+                {SHOW_DRAFTS && f.data.status === 'draft' && <i class="draft-dot"></i>}
+              </span>
+              <b>{String(f.data.order ?? 0).padStart(2, '0')} · {f.data.name}</b>
+              <small>{f.data.represents}</small>
+            </button>
+          ))}
+        </div>
+      </section>
+    )}
+
+    {renderedStories.length > 0 && (
+      <section class="stories">
+        <header class="section-head reveal">
+          <p class="eyebrow">kathā</p>
+          <h2>Stories</h2>
+        </header>
+        {renderedStories.map((group) => (
+          <div class:list={['story-group', 'reveal', { conflict: group.length > 1 }]}>
+            {group.length > 1 && (
+              <p class="conflict-note">Traditions tell this differently — versions shown side by side, none preferred.</p>
+            )}
+            <div class="story-cards">
+              {group.map((s) => {
+                const StoryBody = s.Content;
+                return (
+                  <article class="card">
+                    <p class="eyebrow">
+                      {traditionName.get(s.story.data.tradition.id) ?? s.story.data.tradition.id}
+                      {SHOW_DRAFTS && s.story.data.status === 'draft' && <span class="badge-draft">draft</span>}
+                    </p>
+                    <h3>{s.story.data.title}</h3>
+                    <div class="prose small"><StoryBody /></div>
+                    <p class="cite">{s.story.data.citation}</p>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </section>
+    )}
+
+    <section class="temples">
+      <header class="section-head reveal">
+        <p class="eyebrow">kṣetra</p>
+        <h2>Temples</h2>
+      </header>
+      {renderedTemples.length === 0 ? (
+        <p class="pending reveal">temple documentation pending — deity-level temples appear once verified; each form carries its own temple list.</p>
+      ) : (
+        <div class="temple-cards">
+          {renderedTemples.map((t) => {
+            const TempleBody = t.Content;
+            return (
+              <article class="card reveal">
+                <p class="eyebrow">
+                  {[t.temple.data.place, t.temple.data.state ?? t.temple.data.country].filter(Boolean).join(', ')}
+                  {SHOW_DRAFTS && t.temple.data.status === 'draft' && <span class="badge-draft">draft</span>}
+                </p>
+                <h3>{t.temple.data.name}</h3>
+                <div class="prose small"><TempleBody /></div>
+                <p class="cite">sources: {t.temple.data.sources.join(' · ')}</p>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </section>
+
+    <footer class="deity-end">
+      <a class="pill" href="/religion">← return to the worlds</a>
+      <a class="pill" href="/religion/web">the pantheon web ⌘</a>
+    </footer>
+  </main>
+
+  <DeityPanel />
+</Base>
+
+<style>
+  :global(body) { background: #0c0910; }
+  #abode-bg {
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(1200px 800px at 50% 10%, var(--ta) 0%, transparent 65%),
+      linear-gradient(var(--tb), #08060b);
+  }
+  #chrome-top { position: fixed; top: 1rem; left: 1rem; right: 1rem; display: flex; gap: 0.5rem; z-index: 20; flex-wrap: wrap; }
+  .chrome-spacer { flex: 1; }
+  .wordmark { color: var(--ink); }
+  .wordmark em { color: #c9b98f; font-style: normal; margin-left: 0.4rem; text-transform: none; letter-spacing: 0.08em; }
+
+  #deity-page { position: relative; z-index: 2; }
+
+  /* hero */
+  .hero { min-height: 100vh; position: relative; display: grid; place-items: end start; overflow: hidden; }
+  .hero :global(.hero-img) { position: absolute; inset: 0; }
+  .hero :global(.hero-img img) { width: 100%; height: 100%; object-fit: cover; }
+  .hero-scrim {
+    position: absolute; inset: 0;
+    background:
+      linear-gradient(to top, rgba(8, 6, 11, 0.96) 0%, rgba(8, 6, 11, 0.55) 34%, rgba(8, 6, 11, 0.15) 60%, rgba(8, 6, 11, 0.4) 100%);
+  }
+  .hero-copy { position: relative; padding: 0 clamp(1.5rem, 6vw, 5rem) 14vh; max-width: 46rem; }
+  .dev { font-family: var(--serif); font-size: clamp(1.3rem, 2.2vw, 1.9rem); color: #cfc4e0; opacity: 0.85; }
+  .hero h1 {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: clamp(3.4rem, 10vw, 7.5rem);
+    line-height: 0.95;
+    color: #f4eee1;
+    margin: 0.2rem 0 0.8rem;
+    text-shadow: 0 2px 40px rgba(0, 0, 0, 0.6);
+  }
+  .tag { font-family: var(--mono); font-size: 0.74rem; letter-spacing: 0.34em; text-transform: uppercase; color: #d8cfc0; display: flex; gap: 0.6rem; align-items: center; margin-bottom: 1.1rem; }
+  .loka-pill { margin-bottom: 0.8rem; }
+  .loka-note { font-size: 0.84rem; font-style: italic; color: #b9aecd; max-width: 30rem; line-height: 1.6; }
+  .hero-credit {
+    position: absolute;
+    right: 1.2rem; bottom: 1.1rem;
+    font-family: var(--mono);
+    font-size: 0.58rem;
+    letter-spacing: 0.05em;
+    color: #877d95;
+  }
+  .hero-credit a { color: #a89dbd; }
+  .hero-credit.static { position: static; text-align: center; margin-top: 0.8rem; min-height: 1.2em; }
+  .scroll-cue { position: absolute; bottom: 1.2rem; left: 50%; transform: translateX(-50%); color: #9a8fae; animation: bob 2.2s ease-in-out infinite; }
+  @keyframes bob { 0%, 100% { transform: translate(-50%, 0); opacity: 0.5; } 50% { transform: translate(-50%, 8px); opacity: 1; } }
+
+  .essence { padding: 14vh 1.5rem; }
+  .essence .prose { max-width: 42rem; margin: 0 auto; }
+  .prose :global(p) { line-height: 1.8; margin: 0 0 1.1rem; color: #d8d1c4; font-size: 1.05rem; }
+  .prose :global(strong) { color: #f4eee1; }
+  .prose.small :global(p) { font-size: 0.85rem; line-height: 1.65; color: #c6bfb1; }
+
+  .section-head { text-align: center; max-width: 40rem; margin: 0 auto 2.6rem; }
+  .section-head h2 { font-family: var(--serif); font-weight: 500; font-size: clamp(2rem, 4.6vw, 3.2rem); color: #efe8d9; margin-top: 0.5rem; }
+  .section-sub { color: #a99fb8; font-size: 0.85rem; margin-top: 0.6rem; }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 0.62rem; letter-spacing: 0.24em; text-transform: uppercase;
+    color: #9a8fae;
+    display: flex; justify-content: center; gap: 0.5rem;
+  }
+
+  .gallery { padding: 8vh 0 10vh; }
+  #ring { width: 100%; height: 68vh; display: block; touch-action: pan-y; cursor: grab; }
+
+  .forms-band { padding: 8vh 0 6vh; }
+  .forms-row {
+    display: flex;
+    gap: 1.1rem;
+    overflow-x: auto;
+    padding: 0.5rem clamp(1.5rem, 6vw, 5rem) 1.4rem;
+    scroll-snap-type: x proximity;
+  }
+  .form-card {
+    flex: 0 0 205px;
+    scroll-snap-align: center;
+    background: rgba(12, 8, 18, 0.5);
+    border: 1px solid rgba(233, 217, 168, 0.13);
+    border-radius: 16px;
+    padding: 0.7rem 0.7rem 1rem;
+    cursor: pointer;
+    font: inherit; color: inherit; text-align: left;
+    transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.3s;
+  }
+  .form-card:hover { transform: translateY(-6px); border-color: rgba(233, 217, 168, 0.42); }
+  .fc-img { position: relative; display: grid; place-items: center; height: 230px; border-radius: 11px; overflow: hidden; background: radial-gradient(circle at 40% 30%, #221a2e, #110d19); margin-bottom: 0.8rem; }
+  .fc-img img { width: 100%; height: 100%; object-fit: cover; filter: saturate(0.88) brightness(0.94); }
+  .fc-img img.mark { width: 52px; height: 52px; object-fit: contain; }
+  .form-card b { font-family: var(--serif); font-weight: 500; font-size: 1.05rem; color: #efe8d9; display: block; margin-bottom: 0.3rem; }
+  .form-card small { font-size: 0.76rem; line-height: 1.5; color: #a99fb8; display: block; }
+  .draft-dot { position: absolute; top: 8px; right: 10px; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 3px rgba(0,0,0,.4); }
+
+  .stories, .temples { padding: 8vh clamp(1.5rem, 6vw, 5rem); max-width: 72rem; margin: 0 auto; }
+  .conflict-note { font-size: 0.78rem; color: var(--amber); font-family: var(--mono); letter-spacing: 0.04em; margin-bottom: 0.6rem; }
+  .story-group { margin-bottom: 1.4rem; }
+  .story-cards { display: grid; gap: 0.9rem; }
+  @media (min-width: 900px) { .story-group.conflict .story-cards { grid-template-columns: 1fr 1fr; } }
+  .card { border: 1px solid rgba(233, 217, 168, 0.11); border-radius: 14px; padding: 1.1rem 1.2rem; background: rgba(10, 7, 15, 0.5); }
+  .card h3 { font-family: var(--serif); font-weight: 500; font-size: 1.15rem; margin: 0.45rem 0 0.6rem; color: #efe8d9; }
+  .card .eyebrow { justify-content: flex-start; }
+  .cite { font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.05em; color: #776d87; line-height: 1.6; }
+  .temple-cards { display: grid; gap: 0.9rem; grid-template-columns: 1fr; }
+  @media (min-width: 900px) { .temple-cards { grid-template-columns: 1fr 1fr; } }
+  .pending {
+    font-family: var(--mono);
+    font-size: 0.72rem; letter-spacing: 0.06em;
+    color: #9a8fae;
+    border: 1px dashed #3a3348;
+    border-radius: 10px;
+    padding: 0.9rem 1rem;
+    line-height: 1.7;
+    max-width: 34rem;
+    margin: 0 auto;
+    text-align: center;
+  }
+
+  .deity-end { display: flex; gap: 0.6rem; justify-content: center; padding: 6vh 1.5rem 12vh; }
+
+  .reveal { opacity: 0; transform: translateY(26px); transition: opacity 0.9s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .reveal.in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } }
+</style>
+
+<script>
+  import * as THREE from 'three';
+  import { initSound, omSwell } from '../../scripts/sound';
+
+  /* reveals */
+  const io = new IntersectionObserver(
+    (es) => es.forEach((e) => e.isIntersecting && e.target.classList.add('in')),
+    { threshold: 0.15 },
+  );
+  document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+
+  /* sound: toggle + a low om as the page opens (if enabled) */
+  initSound(document.querySelector('[data-sound-toggle]')!);
+  addEventListener('pointerdown', () => setTimeout(omSwell, 300), { once: true });
+
+  /* ---------- the floating ring gallery (pahari-style) ---------- */
+  const canvas = document.getElementById('ring') as HTMLCanvasElement | null;
+  if (canvas) {
+    const data: { src: string; attribution: string; license: string; label: string }[] =
+      JSON.parse(canvas.dataset.gallery!);
+    const credit = document.getElementById('ring-credit')!;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    const scene = new THREE.Scene();
+    const cam = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+    cam.position.set(0, 0, 10.5);
+
+    const group = new THREE.Group();
+    scene.add(group);
+
+    const R = 5.6;
+    const step = (Math.PI * 2) / data.length;
+    const loader = new THREE.TextureLoader();
+    loader.setCrossOrigin('anonymous');
+
+    data.forEach((img, i) => {
+      const angle = i * step;
+      const geo = new THREE.PlaneGeometry(2.5, 3.3);
+      const mat = new THREE.MeshBasicMaterial({ color: 0x1a1424, transparent: true, opacity: 0.96 });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(Math.sin(angle) * R, 0, Math.cos(angle) * R);
+      mesh.lookAt(0, 0, 0);
+      mesh.rotateY(Math.PI); // face outward, toward the camera side
+      group.add(mesh);
+      loader.load(img.src, (tex) => {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        const a = tex.image.width / tex.image.height;
+        mesh.scale.set(a >= 1 ? 1 : a / 1, a >= 1 ? 1 / a * 0.76 : 0.76 / 1, 1);
+        // keep a consistent height, width follows the image's own aspect
+        mesh.scale.set(Math.min(a, 1.4), 1, 1);
+        mat.map = tex;
+        mat.color.set(0xffffff);
+        mat.needsUpdate = true;
+      });
+    });
+
+    const size = () => {
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.setSize(w, h, false);
+      cam.aspect = w / h;
+      cam.updateProjectionMatrix();
+    };
+    size();
+    addEventListener('resize', size);
+
+    let rot = 0, vel = 0, dragging = false, lastX = 0;
+    canvas.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX;
+      lastX = e.clientX;
+      vel = dx * 0.0038;
+      rot += vel;
+    });
+    const endDrag = () => (dragging = false);
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+
+    let lastFocused = -1;
+    const tick = () => {
+      if (!dragging) {
+        vel *= 0.95;
+        rot += vel + (reduced ? 0 : 0.0011); // gentle autospin
+      }
+      group.rotation.y = rot;
+      // whichever plane faces the camera provides the credit line
+      const idx = ((Math.round(-rot / step) % data.length) + data.length) % data.length;
+      if (idx !== lastFocused) {
+        lastFocused = idx;
+        const d = data[idx];
+        credit.textContent = `${d.label} — ${d.attribution} · ${d.license}`;
+      }
+      renderer.render(scene, cam);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+</script>

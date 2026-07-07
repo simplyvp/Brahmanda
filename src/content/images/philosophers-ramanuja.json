@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "philosophers", "id": "ramanuja" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c9/Ramanuja_contemplating_his_philosophy_of_the_one_personal_god%2C_A.D._1100.jpg/960px-Ramanuja_contemplating_his_philosophy_of_the_one_personal_god%2C_A.D._1100.jpg",
+  "license": "Public domain",
+  "attribution": "Margaret Dovaston",
+  "source": "https://commons.wikimedia.org/wiki/File:Ramanuja_contemplating_his_philosophy_of_the_one_personal_god,_A.D._1100.jpg",
+  "status": "draft"
+}

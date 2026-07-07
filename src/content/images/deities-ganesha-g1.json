@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "deities", "id": "ganesha" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/64/Ganesha_Basohli_miniature_circa_1730_Dubost_p73.jpg/960px-Ganesha_Basohli_miniature_circa_1730_Dubost_p73.jpg",
+  "license": "Public domain",
+  "attribution": "Basohli school miniature, ca. 1730",
+  "source": "https://commons.wikimedia.org/wiki/File:Ganesha_Basohli_miniature_circa_1730_Dubost_p73.jpg",
+  "status": "draft"
+}

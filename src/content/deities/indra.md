@@ -4,6 +4,8 @@ sanskrit: इन्द्र
 epithet: King of the Devas
 tier: 2
 glyph: /glyphs/indra.svg
+loka: svarloka
+lokaNote: Svarloka's king, ruling the devas from Amaravati.
 status: draft
 ---
 

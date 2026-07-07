@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "philosophers", "id": "ramakrishna" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Ramakrishna.jpg/960px-Ramakrishna.jpg",
+  "license": "Public domain",
+  "attribution": "Photograph, 1880s (unknown studio)",
+  "source": "https://commons.wikimedia.org/wiki/File:Ramakrishna.jpg",
+  "status": "draft"
+}

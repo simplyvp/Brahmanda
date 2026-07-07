@@ -4,6 +4,7 @@ sanskrit: ब्रह्मा
 epithet: The Creator
 tier: 1
 glyph: /glyphs/brahma.svg
+loka: satyaloka
 status: draft
 ---
 

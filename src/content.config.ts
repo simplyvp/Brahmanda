@@ -27,6 +27,24 @@ const traditions = defineCollection({
   }),
 });
 
+/**
+ * A loka — one of the fourteen worlds of Puranic cosmology, or one of the
+ * eternal abodes beyond them (zone "beyond": Vaikuntha, Kailasa, Manidvipa,
+ * Svananda-dhama). `order` sorts the vertical descent top → bottom.
+ */
+const lokas = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/lokas' }),
+  schema: z.object({
+    name: z.string(),
+    sanskrit: z.string().optional(),
+    zone: z.enum(['beyond', 'upper', 'earth', 'lower']),
+    order: z.number(), // 1 = topmost
+    residents: z.string(), // one line: who dwells here
+    sources: z.array(z.string()).min(1),
+    status,
+  }),
+});
+
 /** Top-level deity (e.g. Vishnu). tier 1 = deep coverage, tier 2 = stub depth. */
 const deities = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/deities' }),
@@ -36,6 +54,8 @@ const deities = defineCollection({
     epithet: z.string().optional(),
     tier: z.union([z.literal(1), z.literal(2)]),
     glyph: z.string(), // path under /public — iconographic placeholder or mark
+    loka: reference('lokas').optional(), // where this deity is stationed in the cosmology
+    lokaNote: z.string().optional(), // honest caveat, e.g. "beyond the fourteen" or list variants
     status,
   }),
 });
@@ -110,7 +130,7 @@ const images = defineCollection({
   loader: glob({ pattern: '**/*.json', base: './src/content/images' }),
   schema: z.object({
     target: z.object({
-      collection: z.enum(['deities', 'forms', 'temples']),
+      collection: z.enum(['deities', 'forms', 'temples', 'texts', 'philosophers']),
       id: z.string(),
     }),
     src: z.string(), // /public path or a Wikimedia Commons file URL
@@ -218,6 +238,7 @@ const symbols = defineCollection({
 
 export const collections = {
   traditions,
+  lokas,
   deities,
   forms,
   stories,

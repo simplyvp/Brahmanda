@@ -1,0 +1,597 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import DeityPanel from '../../components/DeityPanel.astro';
+import { getVisible, SHOW_DRAFTS } from '../../lib/content';
+
+const lokas = (await getVisible('lokas')).sort((a, b) => a.data.order - b.data.order);
+const deities = await getVisible('deities');
+const images = await getVisible('images');
+
+const imageFor = new Map<string, (typeof images)[number]['data']>();
+for (const i of images) {
+  const key = `${i.data.target.collection}/${i.data.target.id}`;
+  if (!imageFor.has(key)) imageFor.set(key, i.data);
+}
+
+const deitiesIn = (lokaId: string) =>
+  deities.filter((d) => d.data.loka?.id === lokaId);
+
+const rendered = await Promise.all(
+  lokas.map(async (l) => ({ loka: l, Content: (await render(l)).Content })),
+);
+
+/* ---- bands: the four eternal abodes share one crown band; each of the
+ * fourteen worlds gets its own. Per-band palettes feed the shader. ---- */
+type Band = {
+  key: string;
+  kind: 'crown' | 'loka';
+  label: string; // rail label
+  lokas: typeof rendered;
+  palette: { top: string; bot: string; glow: string; sparkle: number };
+};
+
+const PALETTES: Record<string, Band['palette']> = {
+  crown:     { top: '#2b1f3f', bot: '#120b1e', glow: '#e9d9a8', sparkle: 0.9 },
+  satyaloka: { top: '#3a2f18', bot: '#171208', glow: '#f2e2b0', sparkle: 0.75 },
+  tapoloka:  { top: '#33270f', bot: '#140f06', glow: '#eccf8e', sparkle: 0.6 },
+  janaloka:  { top: '#2f2110', bot: '#120d06', glow: '#e0be7f', sparkle: 0.55 },
+  maharloka: { top: '#301d12', bot: '#120a06', glow: '#dfa877', sparkle: 0.5 },
+  svarloka:  { top: '#16263e', bot: '#0a0f1c', glow: '#cfe0f2', sparkle: 0.8 },
+  bhuvarloka:{ top: '#14262b', bot: '#090f12', glow: '#a8d4cf', sparkle: 0.5 },
+  bhuloka:   { top: '#22271a', bot: '#0e110a', glow: '#c9d69a', sparkle: 0.4 },
+  atala:     { top: '#2c1712', bot: '#120806', glow: '#d98a5f', sparkle: 0.35 },
+  vitala:    { top: '#26190a', bot: '#0f0a04', glow: '#e2b64f', sparkle: 0.55 },
+  sutala:    { top: '#0f2419', bot: '#060f0a', glow: '#8fd4a8', sparkle: 0.45 },
+  talatala:  { top: '#1f1626', bot: '#0b0810', glow: '#b596d4', sparkle: 0.4 },
+  mahatala:  { top: '#12211a', bot: '#070f0b', glow: '#7fbf9a', sparkle: 0.35 },
+  rasatala:  { top: '#260f12', bot: '#0f0507', glow: '#d4707f', sparkle: 0.35 },
+  patala:    { top: '#151030', bot: '#080617', glow: '#9fa8f0', sparkle: 1.0 },
+};
+
+const crownLokas = rendered.filter((r) => r.loka.data.zone === 'beyond');
+const worldLokas = rendered.filter((r) => r.loka.data.zone !== 'beyond');
+
+const bands: Band[] = [];
+if (crownLokas.length > 0) {
+  bands.push({ key: 'crown', kind: 'crown', label: 'the eternal abodes', lokas: crownLokas, palette: PALETTES.crown });
+}
+for (const r of worldLokas) {
+  bands.push({
+    key: r.loka.id,
+    kind: 'loka',
+    label: r.loka.data.name,
+    lokas: [r],
+    palette: PALETTES[r.loka.id] ?? PALETTES.bhuloka,
+  });
+}
+
+const paletteJson = JSON.stringify(bands.map((b) => b.palette));
+const worldCount = worldLokas.length;
+---
+
+<Base title="Brahmāṇḍa — the Loka Yatra">
+  <canvas id="cosmos" aria-hidden="true"></canvas>
+
+  <header id="chrome-top">
+    <a class="pill" href="/">← two doors</a>
+    <span class="pill wordmark">brahmāṇḍa <em>the fourteen worlds</em></span>
+    <span class="chrome-spacer"></span>
+    <a class="pill" href="/religion/web">pantheon web ⌘</a>
+    <a class="pill" href="/philosophy">darshana →</a>
+    <button class="pill" data-sound-toggle>sound · off</button>
+    {SHOW_DRAFTS && <a class="pill" href="/review">review drafts</a>}
+  </header>
+
+  <nav id="rail" aria-label="lokas">
+    {bands.map((b, i) => (
+      <button class="rail-dot" data-band={i} title={b.label}>
+        <i></i><span>{b.label}</span>
+      </button>
+    ))}
+  </nav>
+
+  <main id="yatra">
+    <section class="gateway">
+      <p class="dev">देवता</p>
+      <h1>The Loka Yātrā</h1>
+      <p class="tag">a descent through the worlds</p>
+      <p class="lede">
+        The Purāṇas map the Brahmāṇḍa — the cosmic egg — as fourteen worlds strung on one axis:
+        seven rising from the earth into ever-subtler light, seven descending into jeweled dark.
+        Above them all, outside the egg entirely, the eternal abodes.
+        Scroll, and descend.
+      </p>
+      <p class="scroll-cue" aria-hidden="true">↓</p>
+      {lokas.length === 0 && (
+        <p class="pending">The loka cosmology is being drafted — the worlds will appear here as entries are written.</p>
+      )}
+    </section>
+
+    {bands.map((band, bi) => (
+      <section class:list={['band', band.kind]} data-band-index={bi} id={`band-${band.key}`}>
+        {band.kind === 'crown' ? (
+          <div class="band-inner">
+            <header class="band-head reveal">
+              <p class="band-zone">beyond the fourteen · outside the egg</p>
+              <h2>The Eternal Abodes</h2>
+              <p class="band-sub">Not floors of the cosmos but its beyond — each tradition names the timeless home of its Lord. All four are shown; none is ranked.</p>
+            </header>
+            <div class="abodes">
+              {band.lokas.map((r) => {
+                const L = r.loka.data;
+                const Body = r.Content;
+                return (
+                  <article class="abode reveal">
+                    <p class="eyebrow">{L.sanskrit} {SHOW_DRAFTS && L.status === 'draft' && <span class="badge-draft">draft</span>}</p>
+                    <h3>{L.name}</h3>
+                    <p class="residents">{L.residents}</p>
+                    <div class="prose small"><Body /></div>
+                    <div class="stations">
+                      {deitiesIn(r.loka.id).map((d) => {
+                        const img = imageFor.get(`deities/${d.id}`);
+                        const inner = (
+                          <>
+                            <span class="tile">
+                              {img ? <img src={img.src} alt={d.data.name} loading="lazy" /> : <img class="mark" src={d.data.glyph} alt="" />}
+                              {SHOW_DRAFTS && d.data.status === 'draft' && <i class="draft-dot"></i>}
+                            </span>
+                            <b>{d.data.name}</b>
+                            <small>{d.data.tier === 1 ? 'enter the world →' : d.data.epithet}</small>
+                          </>
+                        );
+                        return d.data.tier === 1 ? (
+                          <a class="station" href={`/religion/${d.id}`}>{inner}</a>
+                        ) : (
+                          <button class="station" data-sheet-open={`deities/${d.id}`}>{inner}</button>
+                        );
+                      })}
+                    </div>
+                    <p class="cite">sources: {L.sources.join(' · ')}</p>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          (() => {
+            const r = band.lokas[0];
+            const L = r.loka.data;
+            const Body = r.Content;
+            const residents = deitiesIn(r.loka.id);
+            const worldIndex = worldLokas.indexOf(r) + 1;
+            return (
+              <div class:list={['band-inner', 'loka-inner', bi % 2 ? 'flip' : '']}>
+                <p class="ghost-index" aria-hidden="true">{String(worldIndex).padStart(2, '0')}</p>
+                <header class="band-head reveal">
+                  <p class="band-zone">
+                    {L.zone === 'upper' && 'the rising worlds'}
+                    {L.zone === 'earth' && 'the middle world'}
+                    {L.zone === 'lower' && 'the descending worlds'}
+                    {' · '}{String(worldIndex).padStart(2, '0')} of {worldCount}
+                  </p>
+                  <h2>{L.name} <span class="sk">{L.sanskrit}</span>
+                    {SHOW_DRAFTS && L.status === 'draft' && <span class="badge-draft">draft</span>}
+                  </h2>
+                  <p class="residents">{L.residents}</p>
+                </header>
+                <div class="band-body reveal">
+                  <div class="prose"><Body /></div>
+                  {residents.length > 0 && (
+                    <div class="stations">
+                      {residents.map((d) => {
+                        const img = imageFor.get(`deities/${d.id}`);
+                        const inner = (
+                          <>
+                            <span class="tile">
+                              {img ? <img src={img.src} alt={d.data.name} loading="lazy" /> : <img class="mark" src={d.data.glyph} alt="" />}
+                              {SHOW_DRAFTS && d.data.status === 'draft' && <i class="draft-dot"></i>}
+                            </span>
+                            <b>{d.data.name}</b>
+                            <small>{d.data.tier === 1 ? 'enter the world →' : d.data.epithet}</small>
+                          </>
+                        );
+                        return d.data.tier === 1 ? (
+                          <a class="station" href={`/religion/${d.id}`}>{inner}</a>
+                        ) : (
+                          <button class="station" data-sheet-open={`deities/${d.id}`}>{inner}</button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <p class="cite">sources: {L.sources.join(' · ')}</p>
+                </div>
+              </div>
+            );
+          })()
+        )}
+      </section>
+    ))}
+
+    <footer class="yatra-end">
+      <p class="dev">ॐ</p>
+      <p>Below Pātāla, the texts say, Ananta-Śeṣa holds all the worlds on his hoods.</p>
+      <div class="end-links">
+        <a class="pill" href="#top" data-to-top>ascend again ↑</a>
+        <a class="pill" href="/religion/web">see the whole web ⌘</a>
+      </div>
+    </footer>
+  </main>
+
+  <DeityPanel />
+</Base>
+
+<style define:vars={{}}>
+  :global(body) { background: #0b0812; }
+  #cosmos { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+  #chrome-top { position: fixed; top: 1rem; left: 1rem; right: 1rem; display: flex; gap: 0.5rem; z-index: 20; flex-wrap: wrap; }
+  .chrome-spacer { flex: 1; }
+  .wordmark { color: var(--ink); }
+  .wordmark em { color: #c9b98f; font-style: normal; margin-left: 0.4rem; text-transform: none; letter-spacing: 0.08em; }
+
+  /* loka rail */
+  #rail {
+    position: fixed;
+    right: 1.1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .rail-dot { display: flex; align-items: center; gap: 0.5rem; flex-direction: row-reverse; background: none; border: none; cursor: pointer; padding: 0; }
+  .rail-dot i {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: #4a4358;
+    transition: background 0.3s, box-shadow 0.3s, transform 0.3s;
+  }
+  .rail-dot span {
+    font-family: var(--mono);
+    font-size: 0.58rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #8d8499;
+    opacity: 0;
+    transform: translateX(6px);
+    transition: opacity 0.25s, transform 0.25s;
+    pointer-events: none;
+  }
+  .rail-dot:hover span { opacity: 1; transform: none; }
+  .rail-dot.active i { background: #e9d9a8; box-shadow: 0 0 12px rgba(233, 217, 168, 0.8); transform: scale(1.3); }
+  .rail-dot.active span { opacity: 1; transform: none; color: #d8cfb8; }
+  @media (max-width: 860px) { #rail { display: none; } }
+
+  #yatra { position: relative; z-index: 2; }
+
+  .gateway {
+    min-height: 100vh;
+    display: grid;
+    place-content: center;
+    text-align: center;
+    padding: 2rem;
+  }
+  .dev { font-family: var(--serif); font-size: clamp(1.4rem, 2.4vw, 2rem); color: #a394c0; margin-bottom: 0.4rem; }
+  .gateway h1 {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: clamp(3rem, 8vw, 6rem);
+    line-height: 0.95;
+    color: #efe7d6;
+    animation: rise 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  .tag { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.4em; text-transform: uppercase; color: #9a8fae; margin: 1rem 0 1.6rem; }
+  .lede { max-width: 34rem; margin: 0 auto; line-height: 1.75; color: #c2b9ce; font-size: 0.98rem; }
+  @keyframes rise { from { opacity: 0; transform: translateY(24px); } }
+  .scroll-cue { margin-top: 3rem; color: #7d7291; animation: bob 2.2s ease-in-out infinite; }
+  @keyframes bob { 0%, 100% { transform: translateY(0); opacity: 0.5; } 50% { transform: translateY(8px); opacity: 1; } }
+
+  .band { min-height: 100vh; display: grid; align-items: center; padding: 8vh 1.5rem; position: relative; }
+  .band-inner { max-width: 68rem; margin: 0 auto; width: 100%; position: relative; }
+  .loka-inner { display: grid; gap: 2rem; grid-template-columns: 1fr; max-width: 60rem; }
+  @media (min-width: 900px) {
+    .loka-inner { grid-template-columns: 5fr 6fr; align-items: start; }
+    .loka-inner.flip .band-head { order: 2; }
+    .loka-inner.flip .band-body { order: 1; }
+  }
+
+  .ghost-index {
+    position: absolute;
+    top: -9vh;
+    left: -1rem;
+    font-family: var(--serif);
+    font-size: clamp(8rem, 22vw, 17rem);
+    color: rgba(255, 255, 255, 0.028);
+    line-height: 1;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .band-zone {
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: #9a8fae;
+    margin-bottom: 0.6rem;
+  }
+  .band h2 {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: clamp(2.4rem, 6vw, 4.4rem);
+    line-height: 1;
+    color: #efe7d6;
+    display: flex; align-items: baseline; gap: 0.8rem; flex-wrap: wrap;
+  }
+  .sk { font-size: 0.45em; color: #9a8fae; font-weight: 400; }
+  .residents {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 1.05rem;
+    color: #cdbf9d;
+    margin-top: 0.9rem;
+    line-height: 1.55;
+    max-width: 30rem;
+  }
+  .band-head { position: relative; z-index: 2; }
+  .band-body .prose :global(p) { line-height: 1.7; margin: 0 0 0.9rem; color: #cfc7d8; font-size: 0.95rem; }
+  .prose.small :global(p) { font-size: 0.85rem; color: #c0b8cc; }
+
+  .band.crown .band-head { text-align: center; margin-bottom: 3rem; }
+  .band-sub { max-width: 36rem; margin: 0.8rem auto 0; color: #b3a9c2; font-size: 0.9rem; line-height: 1.65; }
+  .abodes { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+  @media (min-width: 980px) { .abodes { grid-template-columns: repeat(4, 1fr); } }
+  @media (min-width: 640px) and (max-width: 979px) { .abodes { grid-template-columns: 1fr 1fr; } }
+  .abode {
+    border: 1px solid rgba(233, 217, 168, 0.14);
+    background: rgba(10, 6, 18, 0.55);
+    border-radius: 16px;
+    padding: 1.2rem 1.2rem 1rem;
+    backdrop-filter: blur(6px);
+  }
+  .abode h3 { font-family: var(--serif); font-weight: 500; font-size: 1.6rem; color: #efe7d6; margin: 0.3rem 0 0.4rem; }
+  .abode .residents { font-size: 0.88rem; margin-top: 0; margin-bottom: 0.7rem; }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 0.62rem; letter-spacing: 0.18em; text-transform: uppercase;
+    color: #9a8fae;
+    display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;
+  }
+
+  .stations { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1.3rem 0; }
+  .station {
+    display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
+    background: none; border: none; cursor: pointer;
+    font: inherit; color: inherit; text-decoration: none;
+    width: 128px;
+  }
+  .station .tile {
+    position: relative;
+    width: 118px; height: 148px;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid rgba(233, 217, 168, 0.18);
+    background: radial-gradient(circle at 38% 30%, #241c30 0%, #120d1c 70%);
+    display: grid; place-items: center;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5);
+    transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.3s, box-shadow 0.35s;
+  }
+  .station .tile img { width: 100%; height: 100%; object-fit: cover; filter: saturate(0.85) brightness(0.92); transition: filter 0.4s; }
+  .station .tile img.mark { width: 46px; height: 46px; object-fit: contain; }
+  .station:hover .tile {
+    transform: translateY(-5px) scale(1.03);
+    border-color: rgba(233, 217, 168, 0.5);
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65), 0 0 44px rgba(233, 217, 168, 0.12);
+  }
+  .station:hover .tile img { filter: saturate(1.08) brightness(1.02); }
+  .station b { font-family: var(--serif); font-weight: 500; font-size: 1.02rem; color: #efe7d6; }
+  .station small {
+    font-family: var(--mono);
+    font-size: 0.56rem; letter-spacing: 0.14em; text-transform: uppercase;
+    color: #9a8fae;
+    text-align: center;
+  }
+  .draft-dot { position: absolute; top: 7px; right: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 3px rgba(0,0,0,.4); }
+
+  .cite { font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.05em; color: #776d87; line-height: 1.6; }
+  .pending {
+    font-family: var(--mono);
+    font-size: 0.72rem; letter-spacing: 0.06em;
+    color: #9a8fae;
+    border: 1px dashed #3a3348;
+    border-radius: 10px;
+    padding: 0.9rem 1rem;
+    line-height: 1.7;
+    margin-top: 2.5rem;
+  }
+
+  .yatra-end { text-align: center; padding: 16vh 1.5rem 12vh; position: relative; z-index: 2; }
+  .yatra-end .dev { font-size: 2.2rem; }
+  .yatra-end p:not(.dev) { color: #b3a9c2; font-size: 0.92rem; margin: 0.6rem 0 1.8rem; }
+  .end-links { display: flex; gap: 0.6rem; justify-content: center; }
+
+  .reveal { opacity: 0; transform: translateY(26px); transition: opacity 0.9s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .reveal.in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } }
+</style>
+
+<script define:vars={{ paletteJson }}>
+  // palettes are injected server-side; everything else runs as plain module JS below
+  window.__lokaPalettes = JSON.parse(paletteJson);
+</script>
+
+<script>
+  import * as THREE from 'three';
+  import { initSound, chime } from '../../scripts/sound';
+
+  const palettes: { top: string; bot: string; glow: string; sparkle: number }[] =
+    (window as any).__lokaPalettes ?? [];
+  const canvas = document.getElementById('cosmos') as HTMLCanvasElement;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- the cosmos shader: gradient sky, mist, motes, the Om thread ---------- */
+  const frag = /* glsl */ `
+    precision highp float;
+    uniform vec2 uRes;
+    uniform float uTime;
+    uniform vec3 uTop, uBot, uGlow;
+    uniform float uSparkle;
+    uniform float uProgress; // 0..1 across the whole descent
+
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+    float noise(vec2 p){
+      vec2 i = floor(p), f = fract(p);
+      vec2 u = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash(i), hash(i + vec2(1,0)), u.x),
+                 mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), u.x), u.y);
+    }
+    float fbm(vec2 p){
+      float v = 0.0, a = 0.5;
+      mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+      for (int i = 0; i < 4; i++){ v += a * noise(p); p = rot * p * 2.03; a *= 0.5; }
+      return v;
+    }
+
+    void main(){
+      vec2 uv = gl_FragCoord.xy / uRes;
+      vec2 asp = vec2(uRes.x / uRes.y, 1.0);
+      vec2 p = uv * asp;
+      float t = uTime * 0.05;
+
+      // sky
+      vec3 col = mix(uBot, uTop, smoothstep(0.0, 1.0, uv.y));
+      // drifting mist, slides upward as you descend (parallax against scroll)
+      float mist = fbm(p * 2.2 + vec2(t * 0.6, uProgress * 6.0));
+      col += uGlow * mist * 0.055;
+
+      // the Om thread — one continuous axis through all the worlds
+      float wob = (fbm(vec2(uv.y * 3.0 + uProgress * 8.0, t)) - 0.5) * 0.02;
+      float d = abs(uv.x - 0.5 + wob);
+      col += uGlow * exp(-d * 160.0) * (0.35 + 0.15 * sin(uTime * 0.8));
+      col += uGlow * exp(-d * 22.0) * 0.05;
+
+      // motes / stars — density and tint follow the loka
+      vec2 g = p * 70.0 + vec2(0.0, uProgress * 40.0);
+      vec2 cell = floor(g);
+      float on = step(1.0 - 0.006 * (0.4 + uSparkle), hash(cell));
+      vec2 off = fract(g) - 0.5 - (vec2(hash(cell + 1.3), hash(cell + 2.7)) - 0.5) * 0.7;
+      float mote = on * smoothstep(0.16, 0.0, length(off)) * (0.35 + 0.65 * sin(uTime * 1.4 + hash(cell) * 40.0));
+      col += uGlow * max(mote, 0.0) * (0.5 + uSparkle * 0.5);
+
+      // vignette + grain
+      float vig = smoothstep(1.4, 0.42, distance(uv, vec2(0.5)));
+      col *= 0.4 + 0.6 * vig;
+      col += (hash(uv * uRes + uTime) - 0.5) * 0.02;
+
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `;
+
+  let renderer: THREE.WebGLRenderer | null = null;
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false }); } catch { /* CSS bg remains */ }
+
+  const hex = (h: string) => new THREE.Color(h);
+  const uniforms = {
+    uRes: { value: new THREE.Vector2(1, 1) },
+    uTime: { value: 0 },
+    uTop: { value: hex('#2b1f3f') },
+    uBot: { value: hex('#120b1e') },
+    uGlow: { value: hex('#e9d9a8') },
+    uSparkle: { value: 0.8 },
+    uProgress: { value: 0 },
+  };
+
+  if (renderer) {
+    const scene = new THREE.Scene();
+    const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    scene.add(new THREE.Mesh(
+      new THREE.PlaneGeometry(2, 2),
+      new THREE.ShaderMaterial({ fragmentShader: frag, vertexShader: 'void main(){ gl_Position = vec4(position, 1.0); }', uniforms }),
+    ));
+    const size = () => {
+      const dpr = Math.min(devicePixelRatio, 1.75);
+      renderer!.setPixelRatio(dpr);
+      renderer!.setSize(innerWidth, innerHeight, false);
+      uniforms.uRes.value.set(innerWidth * dpr, innerHeight * dpr);
+    };
+    size();
+    addEventListener('resize', size);
+
+    // palette interpolation across bands, driven by scroll
+    const bandEls = [...document.querySelectorAll<HTMLElement>('.band')];
+    const colTop = hex('#2b1f3f'), colBot = hex('#120b1e'), colGlow = hex('#e9d9a8');
+    const clock = new THREE.Clock();
+    const tick = () => {
+      uniforms.uTime.value = clock.getElapsedTime();
+      const max = document.documentElement.scrollHeight - innerHeight;
+      const prog = max > 0 ? scrollY / max : 0;
+      uniforms.uProgress.value = prog;
+
+      if (palettes.length && bandEls.length) {
+        // find fractional band position from the viewport center
+        const mid = scrollY + innerHeight * 0.55;
+        let f = 0;
+        for (let i = 0; i < bandEls.length; i++) {
+          const el = bandEls[i];
+          const top = el.offsetTop, h = el.offsetHeight;
+          if (mid >= top && mid < top + h) { f = i + (mid - top) / h; break; }
+          if (mid >= top + h) f = i + 1;
+        }
+        const i = Math.min(Math.floor(f), palettes.length - 1);
+        const j = Math.min(i + 1, palettes.length - 1);
+        const u = Math.min(Math.max(f - i, 0), 1);
+        const A = palettes[i], B = palettes[j];
+        colTop.set(A.top).lerp(hex(B.top), u);
+        colBot.set(A.bot).lerp(hex(B.bot), u);
+        colGlow.set(A.glow).lerp(hex(B.glow), u);
+        uniforms.uTop.value.copy(colTop);
+        uniforms.uBot.value.copy(colBot);
+        uniforms.uGlow.value.copy(colGlow);
+        uniforms.uSparkle.value = A.sparkle + (B.sparkle - A.sparkle) * u;
+      }
+      renderer!.render(scene, cam);
+      if (!reduced) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    if (reduced) { setTimeout(() => renderer!.render(scene, cam), 100); }
+  }
+
+  /* ---------- reveals ---------- */
+  const io = new IntersectionObserver(
+    (es) => es.forEach((e) => e.isIntersecting && e.target.classList.add('in')),
+    { threshold: 0.15 },
+  );
+  document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+
+  /* ---------- rail ---------- */
+  const dots = [...document.querySelectorAll<HTMLElement>('.rail-dot')];
+  const bandsEls = [...document.querySelectorAll<HTMLElement>('.band')];
+  const bandIO = new IntersectionObserver(
+    (es) => {
+      for (const e of es) {
+        if (!e.isIntersecting) continue;
+        const idx = Number((e.target as HTMLElement).dataset.bandIndex);
+        dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+      }
+    },
+    { threshold: 0.4 },
+  );
+  bandsEls.forEach((b) => bandIO.observe(b));
+  dots.forEach((d, i) => {
+    d.addEventListener('click', () => {
+      bandsEls[i]?.scrollIntoView({ behavior: 'smooth' });
+      chime(i);
+    });
+  });
+
+  document.querySelector('[data-to-top]')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  /* ---------- sound ---------- */
+  initSound(document.querySelector('[data-sound-toggle]')!);
+</script>

@@ -4,6 +4,8 @@ sanskrit: अग्नि
 epithet: The Fire of Sacrifice
 tier: 2
 glyph: /glyphs/agni.svg
+loka: svarloka
+lokaNote: Counted among the devas of Svarloka — yet as fire itself he lives on every hearth of Bhuloka.
 status: draft
 ---
 

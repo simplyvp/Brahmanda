@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "philosophers", "id": "aurobindo" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/Sri_aurobindo.jpg/960px-Sri_aurobindo.jpg",
+  "license": "Public domain",
+  "attribution": "Unknown photographer, ca. 1900",
+  "source": "https://commons.wikimedia.org/wiki/File:Sri_aurobindo.jpg",
+  "status": "draft"
+}

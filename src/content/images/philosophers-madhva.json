@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "philosophers", "id": "madhva" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/c/c4/Shri_Madhvacharya_Vigraha%2C_Pajaka%2C_Udupi.jpg",
+  "license": "CC0",
+  "attribution": "AR767 (Wikimedia Commons)",
+  "source": "https://commons.wikimedia.org/wiki/File:Shri_Madhvacharya_Vigraha,_Pajaka,_Udupi.jpg",
+  "status": "draft"
+}

@@ -4,6 +4,8 @@ sanskrit: लक्ष्मी
 epithet: Goddess of Fortune
 tier: 2
 glyph: /glyphs/lakshmi.svg
+loka: vaikuntha
+lokaNote: With Vishnu in Vaikuntha — and, tradition adds, wherever she is rightly honoured.
 status: draft
 ---
 

@@ -4,6 +4,8 @@ sanskrit: विष्णु
 epithet: The Preserver
 tier: 1
 glyph: /glyphs/vishnu.svg
+loka: vaikuntha
+lokaNote: Vaikuntha lies beyond the fourteen worlds — past the coverings of the material egg, untouched by creation and dissolution (the Bhagavata's framing).
 status: verified
 ---
 

@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "deities", "id": "shiva" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/54/Scuola_di_pahadi%2C_shiva_e_parvati_sulla_pelle_di_pantera%2C_1810_ca.%2C_01.jpg/960px-Scuola_di_pahadi%2C_shiva_e_parvati_sulla_pelle_di_pantera%2C_1810_ca.%2C_01.jpg",
+  "license": "CC BY 3.0",
+  "attribution": "Shiva and Parvati on a panther skin, Pahari school, ca. 1810 (photo: Sailko)",
+  "source": "https://commons.wikimedia.org/wiki/File:Scuola_di_pahadi,_shiva_e_parvati_sulla_pelle_di_pantera,_1810_ca.,_01.jpg",
+  "status": "draft"
+}

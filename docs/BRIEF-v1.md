@@ -1,4 +1,4 @@
-# Devata Archive — v1 Brief (revised)
+# Brahmāṇḍa — v1 Brief (revised; project renamed from "Devata Archive" 2026-07-07, see v2 plan for the loka cosmology + 3D Darshana)
 
 **Date:** 2026-07-07 · **Owner:** Vishnu · **Scope set by:** Fable, per Vishnu's direction
 

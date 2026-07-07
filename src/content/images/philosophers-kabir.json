@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "philosophers", "id": "kabir" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4c/Painting_of_Kabir%2C_Amber%2C_ca.1750%E2%80%931800.jpg/960px-Painting_of_Kabir%2C_Amber%2C_ca.1750%E2%80%931800.jpg",
+  "license": "Public domain",
+  "attribution": "Qa'im Khan Bin Zafar Bahadur",
+  "source": "https://commons.wikimedia.org/wiki/File:Painting_of_Kabir,_Amber,_ca.1750–1800.jpg",
+  "status": "draft"
+}

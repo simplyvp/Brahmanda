@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "texts", "id": "yajurveda" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/fd/1200-1000_BCE%2C_Vajasneyi_samhita_sample_i%2C_Shukla_Yajurveda%2C_Sanskrit%2C_Devanagari.jpg/960px-1200-1000_BCE%2C_Vajasneyi_samhita_sample_i%2C_Shukla_Yajurveda%2C_Sanskrit%2C_Devanagari.jpg",
+  "license": "CC BY-SA 4.0",
+  "attribution": "Ms Sarah Welch",
+  "source": "https://commons.wikimedia.org/wiki/File:1200-1000_BCE,_Vajasneyi_samhita_sample_i,_Shukla_Yajurveda,_Sanskrit,_Devanagari.jpg",
+  "status": "draft"
+}

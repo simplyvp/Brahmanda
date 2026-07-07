@@ -4,6 +4,8 @@ sanskrit: गणेश
 epithet: Remover of Obstacles
 tier: 1
 glyph: /glyphs/ganesha.svg
+loka: svananda
+lokaNote: Svananda-dhama is specific to the Ganapatya tradition (Mudgala Purana); most traditions place Ganesha on Kailasa with his parents.
 status: draft
 ---
 

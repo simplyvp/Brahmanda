@@ -1,6 +1,8 @@
-# Devata Archive
+# Brahmāṇḍa · ब्रह्माण्ड
 
-**Indian religion and spirituality, as two rivers.** A three.js split landing offers two doors:
+*(formerly "Devata Archive")*
+
+**The cosmic egg — Sanatana Dharma as two rivers.** A three.js split landing offers two doors:
 
 - **/religion — देवता Devata:** the pantheon on a dark draggable canvas — deities, avatars and forms with real (licensed) imagery, stories with their traditions named, real temples.
 - **/philosophy — दर्शन Darshana:** the ways of seeing — Vedas, Upanishads, the nine schools, and the philosophers on a scroll-driven river of time.

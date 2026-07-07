@@ -4,6 +4,8 @@ sanskrit: देवी
 epithet: The Great Goddess
 tier: 1
 glyph: /glyphs/devi.svg
+loka: manidvipa
+lokaNote: Manidvipa is the supreme abode of Shakta cosmology, above all the lokas — described in Devi Bhagavata Purana, Book 12.
 status: draft
 ---
 

@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "philosophers", "id": "kapila" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/11/Kapila.jpg/960px-Kapila.jpg",
+  "license": "Public domain",
+  "attribution": "Company School, unknown artist",
+  "source": "https://commons.wikimedia.org/wiki/File:Kapila.jpg",
+  "status": "draft"
+}

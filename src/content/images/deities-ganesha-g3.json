@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "deities", "id": "ganesha" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b4/Miniature_painting_of_Ganesha_and_his_wives_Riddhi_and_Siddhi%2C_Guler%2C_Punjab_Hills%2C_circa_late-18th_century.jpg/960px-Miniature_painting_of_Ganesha_and_his_wives_Riddhi_and_Siddhi%2C_Guler%2C_Punjab_Hills%2C_circa_late-18th_century.jpg",
+  "license": "Public domain",
+  "attribution": "Ganesha with Riddhi and Siddhi, Guler school, Punjab Hills, late 18th century",
+  "source": "https://commons.wikimedia.org/wiki/File:Miniature_painting_of_Ganesha_and_his_wives_Riddhi_and_Siddhi,_Guler,_Punjab_Hills,_circa_late-18th_century.jpg",
+  "status": "draft"
+}

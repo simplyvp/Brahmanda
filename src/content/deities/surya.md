@@ -4,6 +4,7 @@ sanskrit: सूर्य
 epithet: The Sun God
 tier: 2
 glyph: /glyphs/surya.svg
+loka: svarloka
 status: draft
 ---
 

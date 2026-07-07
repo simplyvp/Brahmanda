@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "philosophers", "id": "ramana-maharshi" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/9/9c/Ramana-Maharshi-sit.jpg",
+  "license": "Public domain",
+  "attribution": "Unknown photographer",
+  "source": "https://commons.wikimedia.org/wiki/File:Ramana-Maharshi-sit.jpg",
+  "status": "draft"
+}

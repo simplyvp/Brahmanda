@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "philosophers", "id": "chaitanya" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/01/Chaitanya_sankirtan.jpg/960px-Chaitanya_sankirtan.jpg",
+  "license": "Public domain",
+  "attribution": "Calcutta Art Studio",
+  "source": "https://commons.wikimedia.org/wiki/File:Chaitanya_sankirtan.jpg",
+  "status": "draft"
+}

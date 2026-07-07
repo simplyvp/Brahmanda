@@ -4,6 +4,8 @@ sanskrit: शिव
 epithet: The Transformer
 tier: 1
 glyph: /glyphs/shiva.svg
+loka: kailasa
+lokaNote: The eternal Kailasa of Shaiva scripture stands beyond the fourteen worlds; he is also honoured within them in Vitala, as Hatakeshvara (Bhagavata Purana 5.24.17).
 status: draft
 ---
 

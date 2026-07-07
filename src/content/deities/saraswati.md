@@ -4,6 +4,8 @@ sanskrit: सरस्वती
 epithet: Goddess of Learning
 tier: 2
 glyph: /glyphs/saraswati.svg
+loka: satyaloka
+lokaNote: With Brahma in Satyaloka — though she is invoked wherever learning lives.
 status: draft
 ---
 

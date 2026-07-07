@@ -1,0 +1,87 @@
+---
+/**
+ * MayaImage — an image that assembles out of shimmer.
+ *
+ * The "maya dissolve": an animated SVG turbulence + displacement filter
+ * (GPU-accelerated, no extra WebGL context) warps the image like heat haze
+ * and settles as it enters the viewport — the world resolving out of
+ * illusion. Falls back to a plain fade for reduced-motion users.
+ */
+interface Props {
+  src: string;
+  alt?: string;
+  class?: string;
+  eager?: boolean;
+}
+const { src, alt = '', class: className, eager = false } = Astro.props;
+const uid = `maya-${Math.random().toString(36).slice(2, 8)}`;
+---
+
+<div class:list={['maya', className]} data-maya>
+  <svg class="maya-defs" aria-hidden="true" width="0" height="0">
+    <filter id={uid} x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012 0.028" numOctaves="2" seed="7" result="noise" />
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="140" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+  </svg>
+  <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} style={`filter: url(#${uid})`} data-filter-id={uid} />
+</div>
+
+<style>
+  .maya { overflow: hidden; }
+  .maya img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transform: scale(1.06);
+    transition: opacity 1.7s ease, transform 2.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .maya.settled img { opacity: 1; transform: none; }
+  .maya-defs { position: absolute; }
+  @media (prefers-reduced-motion: reduce) {
+    .maya img { transition: opacity 0.5s; transform: none; }
+  }
+</style>
+
+<script>
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function settle(root: HTMLElement) {
+    const img = root.querySelector<HTMLImageElement>('img')!;
+    const filterId = img.dataset.filterId!;
+    const disp = document.querySelector<SVGFEDisplacementMapElement>(`#${filterId} feDisplacementMap`);
+    root.classList.add('settled');
+    if (reduced || !disp) {
+      img.style.filter = 'none';
+      return;
+    }
+    const t0 = performance.now();
+    const DUR = 1900;
+    const from = 140;
+    const step = () => {
+      const u = Math.min(1, (performance.now() - t0) / DUR);
+      const e = 1 - Math.pow(1 - u, 3);
+      disp.scale.baseVal = from * (1 - e);
+      if (u < 1) requestAnimationFrame(step);
+      else img.style.filter = 'none'; // drop the filter entirely once settled
+    };
+    requestAnimationFrame(step);
+  }
+
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        const root = e.target as HTMLElement;
+        io.unobserve(root);
+        const img = root.querySelector<HTMLImageElement>('img')!;
+        if (img.complete) settle(root);
+        else img.addEventListener('load', () => settle(root), { once: true });
+      }
+    },
+    { threshold: 0.25 },
+  );
+  document.querySelectorAll<HTMLElement>('[data-maya]').forEach((el) => io.observe(el));
+</script>

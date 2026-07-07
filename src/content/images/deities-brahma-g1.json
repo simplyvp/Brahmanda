@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "deities", "id": "brahma" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ef/Brahma%2C_Vishnu_and_Shiva_seated_on_lotuses_with_their_consorts%2C_ca1770.jpg/960px-Brahma%2C_Vishnu_and_Shiva_seated_on_lotuses_with_their_consorts%2C_ca1770.jpg",
+  "license": "Public domain",
+  "attribution": "Brahma, Vishnu and Shiva seated on lotuses with their consorts, ca. 1770; unknown artist",
+  "source": "https://commons.wikimedia.org/wiki/File:Brahma,_Vishnu_and_Shiva_seated_on_lotuses_with_their_consorts,_ca1770.jpg",
+  "status": "draft"
+}

@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "texts", "id": "chandogya-upanishad" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/20/Chandogya_Upanishad_sample_i%2C_Samaveda%2C_Sanskrit%2C_Devanagari_script%2C_1865_CE_manuscript.jpg/960px-Chandogya_Upanishad_sample_i%2C_Samaveda%2C_Sanskrit%2C_Devanagari_script%2C_1865_CE_manuscript.jpg",
+  "license": "CC BY-SA 4.0",
+  "attribution": "Ms Sarah Welch",
+  "source": "https://commons.wikimedia.org/wiki/File:Chandogya_Upanishad_sample_i,_Samaveda,_Sanskrit,_Devanagari_script,_1865_CE_manuscript.jpg",
+  "status": "draft"
+}

@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "deities", "id": "brahma" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Brahma_riding_on_his_goose.jpg/960px-Brahma_riding_on_his_goose.jpg",
+  "license": "Public domain",
+  "attribution": "Brahma riding on his goose (hamsa); unknown artist",
+  "source": "https://commons.wikimedia.org/wiki/File:Brahma_riding_on_his_goose.jpg",
+  "status": "draft"
+}

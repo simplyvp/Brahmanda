@@ -6,32 +6,47 @@ import { getVisible, SHOW_DRAFTS } from '../lib/content';
 const texts = await getVisible('texts');
 const schools = await getVisible('schools');
 const philosophers = await getVisible('philosophers');
+const images = await getVisible('images');
 
 const schoolName = new Map(schools.map((s) => [s.id, s.data.name]));
+const imageFor = new Map<string, (typeof images)[number]['data']>();
+for (const i of images) {
+  const key = `${i.data.target.collection}/${i.data.target.id}`;
+  if (!imageFor.has(key)) imageFor.set(key, i.data);
+}
 
-/* ---- eras of the river ---- */
+/* ---- eras ---- */
 const ERAS = [
   { key: 'vedic', name: 'The Vedic Dawn', range: 'before 1000 BCE', test: (y: number) => y <= -1001 },
   { key: 'upanishadic', name: 'The Upanishadic Turn', range: 'c. 1000 – 500 BCE', test: (y: number) => y <= -501 },
-  { key: 'shramana', name: 'Shramana & Epic', range: 'c. 500 BCE – 100 CE', test: (y: number) => y <= 99 },
+  { key: 'shramana', name: 'The Age of Upheaval', range: 'c. 500 BCE – 100 CE', test: (y: number) => y <= 99 },
   { key: 'systems', name: 'The Age of Systems', range: 'c. 100 – 900 CE', test: (y: number) => y <= 899 },
   { key: 'vedanta-bhakti', name: 'Vedanta & Bhakti', range: 'c. 900 – 1800 CE', test: (y: number) => y <= 1799 },
   { key: 'modern', name: 'The Modern Awakening', range: '1800 CE onward', test: () => true },
 ];
 const eraOf = (y: number) => ERAS.find((e) => e.test(y))!;
 
-type Event = {
+type Ev = {
   kind: 'text' | 'philosopher';
   sort: number;
   entry: any;
   Content: any;
+  img?: { src: string; attribution: string; license: string };
 };
-const events: Event[] = [
+const events: Ev[] = [
   ...(await Promise.all(
-    texts.map(async (t) => ({ kind: 'text' as const, sort: t.data.periodStart, entry: t, Content: (await render(t)).Content })),
+    texts.map(async (t) => ({
+      kind: 'text' as const, sort: t.data.periodStart, entry: t,
+      Content: (await render(t)).Content,
+      img: imageFor.get(`texts/${t.id}`),
+    })),
   )),
   ...(await Promise.all(
-    philosophers.map(async (p) => ({ kind: 'philosopher' as const, sort: p.data.periodStart, entry: p, Content: (await render(p)).Content })),
+    philosophers.map(async (p) => ({
+      kind: 'philosopher' as const, sort: p.data.periodStart, entry: p,
+      Content: (await render(p)).Content,
+      img: imageFor.get(`philosophers/${p.id}`),
+    })),
   )),
 ].sort((a, b) => a.sort - b.sort);
 
@@ -40,381 +55,393 @@ const eraBuckets = ERAS.map((era) => ({
   events: events.filter((e) => eraOf(e.sort).key === era.key),
 })).filter((b) => b.events.length > 0);
 
-/* ---- schools grouped for the map ---- */
-const astika = schools.filter((s) => s.data.category === 'astika').sort((a, b) => a.data.periodStart - b.data.periodStart);
-const subschools = schools.filter((s) => s.data.category === 'vedanta-subschool').sort((a, b) => a.data.periodStart - b.data.periodStart);
-const nastika = schools.filter((s) => s.data.category === 'nastika').sort((a, b) => a.data.periodStart - b.data.periodStart);
+/* ---- constellation data (positions hand-laid: āstika nebula left/amber, nāstika right/indigo) ---- */
+const POS: Record<string, [number, number, number]> = {
+  samkhya: [-6.2, 1.7, -1], yoga: [-4.5, 2.7, 0.5], nyaya: [-6.9, -0.7, 0.4],
+  vaisheshika: [-5.1, -1.9, -0.6], mimamsa: [-3.4, -1.0, 0.2], vedanta: [-2.5, 1.0, 0],
+  advaita: [-1.2, 2.2, 0.6], vishishtadvaita: [-0.6, 0.9, -0.4], dvaita: [-1.0, -0.7, 0.5],
+  charvaka: [3.4, -1.5, 0.3], jainism: [4.7, 1.0, -0.4], buddhism: [6.0, -0.1, 0.5],
+};
+const starData = schools.map((s, i) => ({
+  id: s.id,
+  name: s.data.name,
+  sanskrit: s.data.sanskrit ?? '',
+  cat: s.data.category,
+  core: s.data.coreIdea,
+  founder: s.data.founderFigure ?? '',
+  keyText: s.data.keyText ?? '',
+  period: s.data.period,
+  pos: POS[s.id] ?? [(i % 2 ? 1 : -1) * (3 + i * 0.7), ((i * 37) % 5) - 2.5, ((i * 17) % 3) - 1.5],
+  thinkers: philosophers
+    .filter((p) => p.data.school?.id === s.id)
+    .map((p) => ({ id: p.id, name: p.data.name, period: p.data.period })),
+}));
+const starJson = JSON.stringify(starData);
+
+/* era anchor imagery for the river's floating "memory fragments" */
+const eraPlanes = eraBuckets.map((b) => ({
+  key: b.era.key,
+  imgs: b.events.filter((e) => e.img).slice(0, 2).map((e) => e.img!.src),
+}));
+const riverJson = JSON.stringify({
+  eras: eraBuckets.map((b, i) => ({ key: b.era.key, name: b.era.name, idx: i })),
+  planes: eraPlanes,
+});
 
 const hasContent = events.length > 0 || schools.length > 0;
 ---
 
-<Base title="Darshana — the ways of seeing">
-  <canvas id="stars" aria-hidden="true"></canvas>
-
+<Base title="Brahmāṇḍa — Darshana, the ways of seeing">
   <header id="chrome-top">
     <a class="pill" href="/">← two doors</a>
-    <span class="pill wordmark">दर्शन <em>the ways of seeing</em></span>
+    <span class="pill wordmark">brahmāṇḍa <em>the ways of seeing</em></span>
     <span class="chrome-spacer"></span>
     <a class="pill" href="/religion">devata →</a>
+    <button class="pill" data-sound-toggle>sound · off</button>
     {SHOW_DRAFTS && <a class="pill" href="/review">review drafts</a>}
   </header>
 
-  <div id="era-now" class="pill" hidden><span id="era-now-label"></span></div>
-
   <main id="darshana">
-    <section class="hero">
-      <p class="hero-om" aria-hidden="true">ॐ</p>
-      <p class="dev">दर्शन</p>
-      <h1>Darshana</h1>
-      <p class="tag">darśana · “a way of seeing”</p>
-      <p class="lede">
-        Three thousand years of Indian thought — from the poets of the Rigveda asking what was
-        before being, to the sages of the Upanishads turning inward, to the great system-builders,
-        reconcilers and renouncers. Scroll, and move down the river of time.
-      </p>
-      <p class="scroll-cue" aria-hidden="true">↓</p>
+    <!-- ================= 5a · the constellation ================= -->
+    <section id="constellation">
+      <canvas id="stars3d" data-stars={starJson}></canvas>
+
+      <div class="const-copy">
+        <p class="dev">दर्शन</p>
+        <h1>Darshana</h1>
+        <p class="tag">the cosmos is built on ideas · drag to rotate</p>
+      </div>
+
+      <div id="star-card" hidden>
+        <p class="eyebrow" id="star-card-cat"></p>
+        <b id="star-card-name"></b>
+        <p id="star-card-core"></p>
+      </div>
+
+      <aside id="school-panel" hidden>
+        <button class="pill" id="school-close">← back to the sky</button>
+        <p class="eyebrow" id="sp-cat"></p>
+        <h2 id="sp-name"></h2>
+        <p class="core" id="sp-core"></p>
+        <dl>
+          <div><dt>founder</dt><dd id="sp-founder"></dd></div>
+          <div><dt>key text</dt><dd id="sp-text"></dd></div>
+          <div><dt>period</dt><dd id="sp-period"></dd></div>
+        </dl>
+        <p class="eyebrow" id="sp-thinkers-label" hidden>its thinkers · on the river below</p>
+        <ul id="sp-thinkers"></ul>
+      </aside>
+
+      <a class="pill" id="to-river" href="#river">travel the river of time ↓</a>
     </section>
 
-    {!hasContent && (
-      <section class="empty">
-        <p class="pending">
-          The philosophy archive is being drafted — texts, schools and thinkers will appear here as
-          entries are written and verified.
-        </p>
-      </section>
-    )}
+    <!-- ================= 5b · the river of time ================= -->
+    {eraBuckets.length > 0 && (
+      <section id="river" data-river={riverJson} style={`--eras:${eraBuckets.length}`}>
+        <div class="river-sticky">
+          <canvas id="riverGl"></canvas>
 
-    {schools.length > 0 && (
-      <section class="schools" id="schools">
-        <header class="section-head reveal">
-          <p class="eyebrow">the map of schools</p>
-          <h2>Nine ways of seeing, one horizon</h2>
-          <p class="section-sub">
-            Six schools accept the Veda's authority (āstika); three walk without it (nāstika).
-            All of them argue with each other — that argument <em>is</em> the tradition.
-          </p>
-        </header>
-
-        <div class="school-cols">
-          <div class="school-col">
-            <h3 class="col-label">āstika · with the Veda</h3>
-            {astika.map((s) => (
-              <article class="school-card reveal">
-                <p class="eyebrow">
-                  {s.data.sanskrit} · {s.data.period}
-                  {SHOW_DRAFTS && s.data.status === 'draft' && <span class="badge-draft">draft</span>}
-                </p>
-                <h4>{s.data.name}</h4>
-                <p class="core">{s.data.coreIdea}</p>
-                <p class="school-meta">
-                  {s.data.founderFigure && <span>{s.data.founderFigure}</span>}
-                  {s.data.keyText && <span>{s.data.keyText}</span>}
-                </p>
-                {s.id === 'vedanta' && subschools.length > 0 && (
-                  <div class="subschools">
-                    {subschools.map((v) => (
-                      <div class="subschool">
-                        <b>{v.data.name}</b>
-                        <span>{v.data.coreIdea}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </article>
+          <div class="era-titles" aria-hidden="true">
+            {eraBuckets.map((b, i) => (
+              <div class="era-title" data-era-idx={i}>
+                <p class="era-range">{b.era.range}</p>
+                <h2>{b.era.name}</h2>
+              </div>
             ))}
           </div>
-          <div class="school-col">
-            <h3 class="col-label">nāstika · without it</h3>
-            {nastika.map((s) => (
-              <article class="school-card nastika reveal">
-                <p class="eyebrow">
-                  {s.data.sanskrit} · {s.data.period}
-                  {SHOW_DRAFTS && s.data.status === 'draft' && <span class="badge-draft">draft</span>}
-                </p>
-                <h4>{s.data.name}</h4>
-                <p class="core">{s.data.coreIdea}</p>
-                <p class="school-meta">
-                  {s.data.founderFigure && <span>{s.data.founderFigure}</span>}
-                  {s.data.keyText && <span>{s.data.keyText}</span>}
-                </p>
-              </article>
+
+          <div id="strip">
+            {eraBuckets.map((b, i) => (
+              <div class="era-group" data-era-idx={i}>
+                <header class="era-header">
+                  <p class="era-range">{b.era.range}</p>
+                  <h3>{b.era.name}</h3>
+                  <button class="pill" data-era-open={i}>step into this era</button>
+                </header>
+                {b.events.map((ev) => {
+                  const d = ev.entry.data;
+                  const id = `${ev.kind}/${ev.entry.id}`;
+                  return (
+                    <button class:list={['ev-card', ev.kind]} data-event-open={id}>
+                      <span class="ev-img">
+                        {ev.img
+                          ? <img src={ev.img.src} alt={d.name} loading="lazy" />
+                          : <span class="ev-placeholder">{d.sanskrit?.slice(0, 3) ?? 'ॐ'}</span>}
+                      </span>
+                      <span class="ev-copy">
+                        <small class="kind">{ev.kind === 'text' ? d.category : (d.school ? schoolName.get(d.school.id) ?? 'thinker' : 'thinker')} · {d.period}</small>
+                        <b>{d.name}</b>
+                        <small class="one-line">{ev.kind === 'text' ? d.coreIdea : d.epithet ?? d.contributions?.[0]}</small>
+                      </span>
+                      {SHOW_DRAFTS && d.status === 'draft' && <i class="draft-dot"></i>}
+                    </button>
+                  );
+                })}
+              </div>
             ))}
+            <div class="strip-end">
+              <p class="dev">नेति नेति</p>
+              <p>not this, not this — the river keeps moving.</p>
+            </div>
           </div>
+
+          <nav id="era-rail">
+            {eraBuckets.map((b, i) => (
+              <button class="rail-dot" data-era-jump={i} title={b.era.name}><i></i><span>{b.era.name}</span></button>
+            ))}
+          </nav>
+
+          <p id="river-hint" class="pill">scroll — time flows to the right</p>
         </div>
       </section>
     )}
 
-    {eraBuckets.length > 0 && (
-      <section class="river" id="river">
-        <div class="spine" aria-hidden="true"><i id="spine-fill"></i></div>
-
-        {eraBuckets.map((bucket, bi) => (
-          <section class="era" data-era={bucket.era.name}>
-            <header class="era-head reveal">
-              <p class="era-range">{bucket.era.range}</p>
-              <h2>{bucket.era.name}</h2>
-            </header>
-
-            {bucket.events.map((ev, i) => {
-              const d = ev.entry.data;
-              const Body = ev.Content;
-              const side = i % 2 === 0 ? 'l' : 'r';
-              return (
-                <article class:list={['event', side, ev.kind, 'reveal']}>
-                  <i class="dot" aria-hidden="true"></i>
-                  <div class="event-card">
-                    <p class="eyebrow">
-                      <span class:list={['kind-chip', ev.kind === 'text' ? d.category : 'thinker']}>
-                        {ev.kind === 'text' ? d.category : (d.school ? schoolName.get(d.school.id) ?? 'thinker' : 'thinker')}
-                      </span>
-                      {d.period}
-                      {SHOW_DRAFTS && d.status === 'draft' && <span class="badge-draft">draft</span>}
-                    </p>
-                    <h3>{d.name} {d.sanskrit && <span class="sk">{d.sanskrit}</span>}</h3>
-                    {ev.kind === 'text' ? (
-                      <p class="core">{d.coreIdea}</p>
-                    ) : (
-                      d.epithet && <p class="core">{d.epithet}</p>
-                    )}
-                    <div class="prose small"><Body /></div>
-                    {ev.kind === 'philosopher' && d.contributions?.length > 0 && (
-                      <ul class="contrib">
-                        {d.contributions.map((c: string) => <li>{c}</li>)}
-                      </ul>
-                    )}
-                    {ev.kind === 'philosopher' && d.works?.length > 0 && (
-                      <p class="cite">works: {d.works.join(' · ')}</p>
-                    )}
-                    {d.quote && (
-                      <blockquote>
-                        “{d.quote}”
-                        {d.quoteSource && <cite>— {d.quoteSource}</cite>}
-                      </blockquote>
-                    )}
-                    <p class="cite">sources: {d.sources.join(' · ')}</p>
-                  </div>
-                </article>
-              );
-            })}
-          </section>
-        ))}
-
-        <footer class="river-end reveal">
-          <p class="dev">नेति नेति</p>
-          <p>not this, not this — the river keeps moving.</p>
-          <a class="pill" href="/religion">cross to the pantheon →</a>
-        </footer>
-      </section>
+    {!hasContent && (
+      <section class="empty"><p class="pending">The philosophy archive is being drafted — texts, schools and thinkers appear as entries are written.</p></section>
     )}
+
+    <!-- vertical fallback (mobile / reduced motion) -->
+    <section id="fallback">
+      {eraBuckets.map((b) => (
+        <div class="fb-era">
+          <header><p class="era-range">{b.era.range}</p><h2>{b.era.name}</h2></header>
+          {b.events.map((ev) => {
+            const d = ev.entry.data;
+            return (
+              <button class="fb-card" data-event-open={`${ev.kind}/${ev.entry.id}`}>
+                {ev.img && <img src={ev.img.src} alt="" loading="lazy" />}
+                <span><small>{d.period}</small><b>{d.name}</b></span>
+              </button>
+            );
+          })}
+        </div>
+      ))}
+    </section>
   </main>
+
+  <!-- event detail sheets (shared by strip, era overlays, fallback) -->
+  <aside id="detail" hidden>
+    <div class="detail-scroll">
+      <button class="pill" id="detail-close">close</button>
+      {events.map((ev) => {
+        const d = ev.entry.data;
+        const Body = ev.Content;
+        return (
+          <section class="sheet" data-detail={`${ev.kind}/${ev.entry.id}`} hidden>
+            {ev.img && (
+              <figure class="hero">
+                <img src={ev.img.src} alt={d.name} loading="lazy" />
+                <figcaption>{ev.img.attribution} · {ev.img.license}</figcaption>
+              </figure>
+            )}
+            <p class="eyebrow">
+              {ev.kind === 'text' ? `${d.category} · ${d.period}` : `${d.school ? schoolName.get(d.school.id) + ' · ' : ''}${d.period}`}
+              {SHOW_DRAFTS && d.status === 'draft' && <span class="badge-draft">draft</span>}
+            </p>
+            <h1>{d.name} {d.sanskrit && <span class="sk">{d.sanskrit}</span>}</h1>
+            {ev.kind === 'text' ? <p class="core">{d.coreIdea}</p> : d.epithet && <p class="core">{d.epithet}</p>}
+            <div class="prose"><Body /></div>
+            {ev.kind === 'philosopher' && d.contributions?.length > 0 && (
+              <ul class="contrib">{d.contributions.map((c: string) => <li>{c}</li>)}</ul>
+            )}
+            {ev.kind === 'philosopher' && d.works?.length > 0 && <p class="cite">works: {d.works.join(' · ')}</p>}
+            {d.quote && (
+              <blockquote>“{d.quote}”{d.quoteSource && <cite>— {d.quoteSource}</cite>}</blockquote>
+            )}
+            <p class="cite">sources: {d.sources.join(' · ')}</p>
+          </section>
+        );
+      })}
+    </div>
+  </aside>
 </Base>
 
 <style>
-  :global(body) { background: #08070c; }
-  #stars { position: fixed; inset: 0; pointer-events: none; }
-
-  #chrome-top { position: fixed; top: 1rem; left: 1rem; right: 1rem; display: flex; gap: 0.5rem; z-index: 20; flex-wrap: wrap; }
+  :global(body) { background: #07070d; }
+  #chrome-top { position: fixed; top: 1rem; left: 1rem; right: 1rem; display: flex; gap: 0.5rem; z-index: 40; flex-wrap: wrap; }
   .chrome-spacer { flex: 1; }
   .wordmark { color: var(--ink); }
   .wordmark em { color: #8fb0e8; font-style: normal; margin-left: 0.4rem; text-transform: none; letter-spacing: 0.08em; }
+  .dev { font-family: var(--serif); color: #7e8dab; }
 
-  #era-now {
-    position: fixed;
-    bottom: 1.25rem; right: 1.25rem;
-    z-index: 20;
-    color: #aebfd9;
-    border-color: #232c40;
+  /* ---------- constellation ---------- */
+  #constellation { position: relative; height: 100vh; overflow: hidden; }
+  #stars3d { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  #stars3d.dragging { cursor: grabbing; }
+
+  .const-copy { position: absolute; top: 16vh; left: 50%; transform: translateX(-50%); text-align: center; pointer-events: none; z-index: 3; }
+  .const-copy .dev { font-size: clamp(1.2rem, 2vw, 1.7rem); }
+  .const-copy h1 { font-family: var(--serif); font-weight: 500; font-size: clamp(3rem, 7vw, 5.4rem); color: #dfe7f5; line-height: 1; }
+  .const-copy .tag { font-family: var(--mono); font-size: 0.64rem; letter-spacing: 0.34em; text-transform: uppercase; color: #6f7d99; margin-top: 0.9rem; }
+
+  #star-card {
+    position: fixed; z-index: 35;
+    max-width: 270px;
+    background: rgba(9, 12, 22, 0.88);
+    border: 1px solid #26304a;
+    border-radius: 12px;
+    padding: 0.8rem 1rem;
+    pointer-events: none;
+    backdrop-filter: blur(8px);
   }
+  #star-card b { font-family: var(--serif); font-weight: 500; font-size: 1.2rem; color: #e6ecf7; display: block; margin: 0.25rem 0; }
+  #star-card p:last-child { font-family: var(--serif); font-style: italic; font-size: 0.9rem; color: #b9c6de; line-height: 1.5; }
 
-  #darshana { position: relative; z-index: 2; }
-
-  /* hero */
-  .hero {
-    min-height: 96vh;
-    display: grid;
-    place-content: center;
-    text-align: center;
-    padding: 2rem;
-    position: relative;
+  #school-panel {
+    position: absolute; z-index: 36;
+    top: 50%; right: clamp(1rem, 5vw, 4rem);
+    transform: translateY(-50%);
+    width: min(400px, 88vw);
+    background: rgba(8, 11, 20, 0.9);
+    border: 1px solid #26304a;
+    border-radius: 16px;
+    padding: 1.4rem 1.5rem;
+    backdrop-filter: blur(12px);
+    animation: panel-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
-  .hero-om {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-content: center;
-    font-size: clamp(16rem, 42vw, 30rem);
-    color: rgba(120, 140, 190, 0.05);
-    user-select: none;
+  @keyframes panel-in { from { opacity: 0; transform: translateY(-50%) translateX(30px); } }
+  #school-panel h2 { font-family: var(--serif); font-weight: 500; font-size: 2rem; color: #e6ecf7; margin: 0.4rem 0; }
+  #school-panel .core { font-family: var(--serif); font-style: italic; font-size: 1.05rem; color: #b9c6de; line-height: 1.55; margin-bottom: 1rem; }
+  #school-panel dl { display: grid; gap: 0.45rem; margin-bottom: 1rem; }
+  #school-panel dl div { display: flex; gap: 0.7rem; align-items: baseline; }
+  #school-panel dt { font-family: var(--mono); font-size: 0.58rem; letter-spacing: 0.16em; text-transform: uppercase; color: #61708f; min-width: 64px; }
+  #school-panel dd { font-size: 0.85rem; color: #c3cde0; }
+  #school-panel ul { list-style: none; display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; }
+  #school-panel li button {
+    font: inherit; font-size: 0.82rem;
+    color: #c3cde0;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid #26304a;
+    border-radius: 999px;
+    padding: 0.25rem 0.75rem;
+    cursor: pointer;
   }
-  .dev { font-family: var(--serif); font-size: clamp(1.4rem, 2.4vw, 2rem); color: #7e8dab; margin-bottom: 0.4rem; }
-  .hero h1 {
-    font-family: var(--serif);
-    font-weight: 500;
-    font-size: clamp(3.4rem, 9vw, 7rem);
-    line-height: 0.95;
-    color: #dfe7f5;
-    animation: rise 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-  }
-  .tag { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.4em; text-transform: uppercase; color: #6f7d99; margin: 1rem 0 1.6rem; }
-  .lede { max-width: 34rem; margin: 0 auto; line-height: 1.75; color: #a5aec2; font-size: 0.98rem; animation: rise 1.2s 0.15s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
-  @keyframes rise { from { opacity: 0; transform: translateY(24px); } }
-  .scroll-cue { margin-top: 3rem; color: #5d6b8a; animation: bob 2.2s ease-in-out infinite; }
-  @keyframes bob { 0%, 100% { transform: translateY(0); opacity: 0.5; } 50% { transform: translateY(8px); opacity: 1; } }
+  #school-panel li button:hover { border-color: #44557e; color: #e6ecf7; }
 
-  .empty { max-width: 40rem; margin: 0 auto 20vh; padding: 0 1.5rem; }
+  #to-river { position: absolute; bottom: 1.4rem; left: 50%; transform: translateX(-50%); z-index: 3; }
 
-  /* sections */
-  .section-head { text-align: center; max-width: 40rem; margin: 0 auto 3rem; padding: 0 1.5rem; }
-  .section-head h2 { font-family: var(--serif); font-weight: 500; font-size: clamp(1.8rem, 4vw, 2.8rem); color: #dfe7f5; margin: 0.5rem 0 0.8rem; }
-  .section-sub { color: #a5aec2; line-height: 1.7; font-size: 0.92rem; }
-  .section-sub em { color: #cfd9ec; }
   .eyebrow {
     font-family: var(--mono);
-    font-size: 0.62rem; letter-spacing: 0.18em; text-transform: uppercase;
+    font-size: 0.6rem; letter-spacing: 0.2em; text-transform: uppercase;
     color: #6f7d99;
-    display: flex; align-items: center; justify-content: safe center; gap: 0.5rem; flex-wrap: wrap;
+    display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;
   }
-  .section-head .eyebrow { justify-content: center; }
 
-  /* schools */
-  .schools { padding: 12vh 1.5rem 14vh; }
-  .school-cols {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 2.5rem;
-    max-width: 66rem;
-    margin: 0 auto;
-  }
-  @media (min-width: 900px) { .school-cols { grid-template-columns: 3fr 2fr; } }
-  .col-label {
-    font-family: var(--mono);
-    font-size: 0.66rem; letter-spacing: 0.24em; text-transform: uppercase;
-    color: #7e8dab;
-    margin-bottom: 1.1rem;
-    display: flex; align-items: center; gap: 0.8rem;
-  }
-  .col-label::after { content: ''; flex: 1; height: 1px; background: #1d2334; }
-  .school-card {
-    border: 1px solid #1d2334;
-    border-radius: 14px;
-    padding: 1.2rem 1.4rem;
-    margin-bottom: 0.9rem;
-    background: rgba(10, 14, 26, 0.5);
-    transition: border-color 0.3s, transform 0.3s, box-shadow 0.3s;
-  }
-  .school-card:hover {
-    border-color: #35405c;
-    transform: translateY(-3px);
-    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45), 0 0 50px rgba(90, 120, 200, 0.07);
-  }
-  .school-card.nastika { background: rgba(16, 12, 22, 0.5); }
-  .school-card h4 { font-family: var(--serif); font-weight: 500; font-size: 1.5rem; color: #dfe7f5; margin: 0.35rem 0 0.4rem; }
-  .core { font-family: var(--serif); font-size: 1.06rem; font-style: italic; color: #b9c6de; line-height: 1.5; margin-bottom: 0.6rem; }
-  .school-meta { display: flex; gap: 1rem; flex-wrap: wrap; font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.06em; color: #61708f; }
-  .subschools { margin-top: 0.9rem; border-top: 1px dashed #1d2334; padding-top: 0.8rem; display: grid; gap: 0.5rem; }
-  .subschool { display: grid; gap: 0.1rem; }
-  .subschool b { font-family: var(--serif); font-weight: 600; font-size: 0.95rem; color: #cfd9ec; }
-  .subschool span { font-size: 0.8rem; color: #8b98b3; line-height: 1.5; }
+  /* ---------- river ---------- */
+  #river { position: relative; height: calc(var(--eras, 6) * 220vh); }
+  .river-sticky { position: sticky; top: 0; height: 100vh; overflow: hidden; }
+  #riverGl { position: absolute; inset: 0; width: 100%; height: 100%; }
 
-  /* river */
-  .river { position: relative; padding: 6vh 1.5rem 10vh; max-width: 62rem; margin: 0 auto; }
-  .spine {
-    position: absolute;
-    top: 0; bottom: 0;
-    left: 50%;
-    width: 1px;
-    background: #1a2135;
-    transform: translateX(-0.5px);
-  }
-  #spine-fill {
-    display: block;
+  .era-titles { position: absolute; inset: 0; pointer-events: none; }
+  .era-title {
+    position: absolute; top: 13vh; left: 50%; transform: translateX(-50%);
+    text-align: center; opacity: 0; transition: opacity 0.6s;
     width: 100%;
-    height: 100%;
-    transform-origin: top;
-    transform: scaleY(0);
-    background: linear-gradient(#31548f, #6f9ae0 60%, #b7cdf2);
-    box-shadow: 0 0 18px rgba(110, 150, 220, 0.55);
   }
-  @media (max-width: 860px) { .spine { left: 14px; } }
-
-  .era { position: relative; padding-top: 4rem; }
-  .era-head { text-align: center; margin-bottom: 3rem; position: relative; z-index: 2; }
-  .era-range { font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.3em; text-transform: uppercase; color: #61708f; }
-  .era-head h2 {
-    font-family: var(--serif);
-    font-weight: 500;
-    font-size: clamp(2rem, 5vw, 3.4rem);
+  .era-title.on { opacity: 1; }
+  .era-range { font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.3em; text-transform: uppercase; color: #61708f; }
+  .era-title h2 {
+    font-family: var(--serif); font-weight: 500;
+    font-size: clamp(2rem, 5.5vw, 4rem);
     color: #d3ddf0;
-    text-shadow: 0 0 60px rgba(90, 130, 220, 0.25);
+    text-shadow: 0 0 70px rgba(90, 130, 220, 0.3);
   }
-  @media (max-width: 860px) { .era-head { text-align: left; padding-left: 44px; } }
 
-  .event { position: relative; width: 50%; padding: 0 2.6rem 2.6rem; }
-  .event.l { left: 0; text-align: right; }
-  .event.r { left: 50%; }
-  .dot {
+  #strip {
     position: absolute;
-    top: 0.6rem;
-    width: 11px; height: 11px;
-    border-radius: 50%;
-    background: #0a0e1a;
-    border: 2px solid #5f85c9;
-    box-shadow: 0 0 14px rgba(110, 150, 220, 0.7);
+    top: 50%;
+    left: 0;
+    display: flex;
+    align-items: center;
+    gap: 4vw;
+    padding-left: 24vw;
+    transform: translateY(-38%);
+    will-change: transform;
   }
-  .event.l .dot { right: -6px; }
-  .event.r .dot { left: -6px; }
-  .event.text .dot { border-color: #c9a35f; box-shadow: 0 0 14px rgba(220, 170, 90, 0.6); }
-  @media (max-width: 860px) {
-    .event { width: 100%; left: 0 !important; text-align: left !important; padding: 0 0 2.2rem 44px; }
-    .event .dot { left: 8px !important; right: auto !important; }
-  }
+  .era-group { display: flex; align-items: center; gap: 1.4rem; }
+  .era-header { min-width: 190px; }
+  .era-header h3 { font-family: var(--serif); font-weight: 500; font-size: 1.5rem; color: #cfd9ec; margin: 0.3rem 0 0.8rem; }
 
-  .event-card {
-    display: inline-block;
-    text-align: left;
-    max-width: 26rem;
+  .ev-card {
+    display: flex; flex-direction: column;
+    width: 215px;
+    background: rgba(9, 12, 22, 0.68);
     border: 1px solid #1d2334;
     border-radius: 14px;
-    padding: 1.15rem 1.3rem;
-    background: rgba(10, 14, 26, 0.62);
+    overflow: hidden;
+    cursor: pointer;
+    font: inherit; color: inherit; text-align: left;
+    position: relative;
+    transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.3s, box-shadow 0.4s;
     backdrop-filter: blur(6px);
-    transition: border-color 0.3s, transform 0.3s;
   }
-  .event-card:hover { border-color: #35405c; transform: translateY(-2px); }
-  .event.text .event-card { border-color: #2b2416; background: rgba(20, 15, 8, 0.55); }
-  .event.text .event-card:hover { border-color: #4a3d22; }
+  .ev-card:hover { transform: translateY(-8px); border-color: #35405c; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 50px rgba(90, 120, 200, 0.1); }
+  .ev-card.text { border-color: #2b2416; }
+  .ev-card.text:hover { border-color: #4a3d22; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 50px rgba(200, 160, 80, 0.1); }
+  .ev-img { height: 200px; display: grid; place-items: center; background: #0b0e18; overflow: hidden; }
+  .ev-img img { width: 100%; height: 100%; object-fit: cover; filter: saturate(0.85) brightness(0.92); transition: filter 0.4s, transform 0.6s; }
+  .ev-card:hover .ev-img img { filter: saturate(1.05) brightness(1); transform: scale(1.04); }
+  .ev-placeholder { font-family: var(--serif); font-size: 2.4rem; color: #2c3960; }
+  .ev-copy { padding: 0.75rem 0.9rem 0.9rem; display: grid; gap: 0.25rem; }
+  .ev-copy .kind { font-family: var(--mono); font-size: 0.56rem; letter-spacing: 0.14em; text-transform: uppercase; color: #61708f; }
+  .ev-card.text .ev-copy .kind { color: #a08750; }
+  .ev-copy b { font-family: var(--serif); font-weight: 500; font-size: 1.12rem; color: #e6ecf7; }
+  .ev-copy .one-line { font-size: 0.74rem; color: #8b98b3; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .draft-dot { position: absolute; top: 8px; right: 10px; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 3px rgba(0,0,0,.4); }
 
-  .event h3 { font-family: var(--serif); font-weight: 500; font-size: 1.45rem; color: #e6ecf7; margin: 0.4rem 0 0.35rem; }
+  .strip-end { min-width: 40vw; text-align: center; color: #8b98b3; font-size: 0.9rem; }
+  .strip-end .dev { font-size: 1.7rem; margin-bottom: 0.4rem; }
+
+  #era-rail {
+    position: absolute;
+    right: 1.1rem; top: 50%; transform: translateY(-50%);
+    display: flex; flex-direction: column; gap: 0.55rem;
+    z-index: 5;
+  }
+  .rail-dot { display: flex; align-items: center; gap: 0.5rem; flex-direction: row-reverse; background: none; border: none; cursor: pointer; padding: 0; }
+  .rail-dot i { width: 7px; height: 7px; border-radius: 50%; background: #2c3652; transition: all 0.3s; }
+  .rail-dot span { font-family: var(--mono); font-size: 0.56rem; letter-spacing: 0.12em; text-transform: uppercase; color: #7e8dab; opacity: 0; transform: translateX(6px); transition: all 0.25s; pointer-events: none; }
+  .rail-dot:hover span, .rail-dot.active span { opacity: 1; transform: none; }
+  .rail-dot.active i { background: #9fc0f5; box-shadow: 0 0 12px rgba(140, 175, 240, 0.9); transform: scale(1.3); }
+
+  #river-hint { position: absolute; bottom: 1.3rem; left: 50%; transform: translateX(-50%); pointer-events: none; }
+
+  /* ---------- detail sheets ---------- */
+  #detail[hidden] { display: none; }
+  #detail {
+    position: fixed; inset: 0;
+    z-index: 50;
+    background: rgba(4, 5, 10, 0.78);
+    backdrop-filter: blur(10px);
+    display: grid;
+    place-items: center;
+    padding: 4vh 1rem;
+  }
+  .detail-scroll {
+    width: min(620px, 94vw);
+    max-height: 92vh;
+    overflow-y: auto;
+    background: #0b0e18;
+    border: 1px solid #26304a;
+    border-radius: 18px;
+    padding: 1.2rem 1.6rem 2rem;
+    animation: sheet-up 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @keyframes sheet-up { from { opacity: 0; transform: translateY(30px); } }
+  #detail-close { position: sticky; top: 0; z-index: 2; }
+  #detail .hero { margin: 0.8rem 0 1.1rem; border-radius: 12px; overflow: hidden; border: 1px solid #1d2334; }
+  #detail .hero img { width: 100%; max-height: 320px; object-fit: cover; display: block; }
+  #detail .hero figcaption { font-family: var(--mono); font-size: 0.58rem; color: #61708f; padding: 0.4rem 0.7rem; }
+  #detail h1 { font-family: var(--serif); font-weight: 500; font-size: 2rem; color: #e6ecf7; margin: 0.4rem 0; }
   .sk { font-size: 0.95rem; color: #7e8dab; margin-left: 0.3rem; }
-  .kind-chip {
-    border: 1px solid #2b3550;
-    border-radius: 999px;
-    padding: 0.08rem 0.55rem;
-    color: #9fb4d9;
-    font-size: 0.58rem;
-  }
-  .event.text .kind-chip { border-color: #46381c; color: #d3b072; }
-
-  .prose :global(p) { line-height: 1.65; margin: 0.5rem 0 0.7rem; color: #b9c2d4; font-size: 0.87rem; }
-  .contrib { margin: 0.5rem 0 0.7rem; padding: 0; list-style: none; display: grid; gap: 0.3rem; }
-  .contrib li {
-    font-size: 0.82rem; color: #a9b6cf; line-height: 1.5;
-    padding-left: 1rem; position: relative;
-  }
+  #detail .core { font-family: var(--serif); font-style: italic; font-size: 1.05rem; color: #b9c6de; line-height: 1.55; margin-bottom: 0.8rem; }
+  .prose :global(p) { line-height: 1.7; margin: 0 0 0.9rem; color: #b9c2d4; font-size: 0.92rem; }
+  .contrib { margin: 0.6rem 0 0.8rem; padding: 0; list-style: none; display: grid; gap: 0.3rem; }
+  .contrib li { font-size: 0.84rem; color: #a9b6cf; line-height: 1.5; padding-left: 1rem; position: relative; }
   .contrib li::before { content: '·'; position: absolute; left: 0.2rem; color: #5f85c9; }
-  blockquote {
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 1.02rem;
-    line-height: 1.6;
-    color: #cfd9ec;
-    border-left: 2px solid #31446e;
-    margin: 0.8rem 0;
-    padding: 0.2rem 0 0.2rem 0.9rem;
-  }
-  blockquote cite { display: block; font-family: var(--mono); font-style: normal; font-size: 0.6rem; letter-spacing: 0.08em; color: #61708f; margin-top: 0.4rem; }
-  .cite { font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.05em; color: #56637f; line-height: 1.6; }
-  .core { margin-top: 0.2rem; }
+  blockquote { font-family: var(--serif); font-style: italic; font-size: 1.05rem; line-height: 1.6; color: #cfd9ec; border-left: 2px solid #31446e; margin: 0.9rem 0; padding: 0.2rem 0 0.2rem 0.9rem; }
+  blockquote cite { display: block; font-family: var(--mono); font-style: normal; font-size: 0.6rem; color: #61708f; margin-top: 0.4rem; }
+  .cite { font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.05em; color: #56637f; line-height: 1.7; }
 
   .pending {
     font-family: var(--mono);
@@ -426,78 +453,565 @@ const hasContent = events.length > 0 || schools.length > 0;
     line-height: 1.7;
     text-align: center;
   }
+  .empty { max-width: 40rem; margin: 0 auto; padding: 20vh 1.5rem; }
 
-  .river-end { text-align: center; padding: 10vh 0 6vh; }
-  .river-end .dev { font-size: 1.8rem; color: #7e8dab; margin-bottom: 0.4rem; }
-  .river-end p:not(.dev) { color: #8b98b3; font-size: 0.9rem; margin-bottom: 1.6rem; }
+  /* ---------- fallback (mobile / reduced motion) ---------- */
+  #fallback { display: none; padding: 4vh 1.2rem 12vh; max-width: 40rem; margin: 0 auto; }
+  .fb-era header { margin: 3rem 0 1rem; }
+  .fb-era h2 { font-family: var(--serif); font-weight: 500; font-size: 1.8rem; color: #d3ddf0; }
+  .fb-card {
+    display: flex; gap: 0.9rem; align-items: center;
+    width: 100%;
+    background: rgba(9, 12, 22, 0.6);
+    border: 1px solid #1d2334;
+    border-radius: 12px;
+    padding: 0.6rem;
+    margin-bottom: 0.6rem;
+    cursor: pointer;
+    font: inherit; color: inherit; text-align: left;
+  }
+  .fb-card img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; }
+  .fb-card small { font-family: var(--mono); font-size: 0.58rem; letter-spacing: 0.1em; text-transform: uppercase; color: #61708f; display: block; }
+  .fb-card b { font-family: var(--serif); font-weight: 500; font-size: 1.05rem; color: #e6ecf7; }
 
-  /* reveals */
-  .reveal { opacity: 0; transform: translateY(26px); transition: opacity 0.8s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
-  .reveal.in { opacity: 1; transform: none; }
-  @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } }
+  @media (max-width: 860px) {
+    #river, #constellation { display: none; }
+    #fallback { display: block; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #river { display: none; }
+    #fallback { display: block; }
+  }
 </style>
 
 <script>
-  /* starfield */
-  const canvas = document.getElementById('stars') as HTMLCanvasElement;
-  const ctx = canvas.getContext('2d')!;
-  const size = () => { canvas.width = innerWidth; canvas.height = innerHeight; };
-  size();
-  addEventListener('resize', size);
-  const stars = Array.from({ length: 190 }, () => ({
-    x: Math.random(), y: Math.random(),
-    r: Math.random() * 1.25 + 0.25,
-    p: Math.random() * Math.PI * 2,
-    s: 0.3 + Math.random() * 0.8,
-  }));
+  import * as THREE from 'three';
+  import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+  import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+  import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+  import { RGBShiftShader } from 'three/addons/shaders/RGBShiftShader.js';
+  import { initSound, chime } from '../scripts/sound';
+
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let t = 0;
-  (function loop() {
-    t += 0.016;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    const drift = scrollY * 0.03;
-    for (const s of stars) {
-      const a = 0.22 + 0.5 * Math.abs(Math.sin(t * s.s + s.p));
-      const y = ((s.y * canvas.height - drift * s.s) % canvas.height + canvas.height) % canvas.height;
-      ctx.beginPath();
-      ctx.arc(s.x * canvas.width, y, s.r, 0, 7);
-      ctx.fillStyle = `rgba(190, 208, 240, ${a})`;
-      ctx.fill();
-    }
-    if (!reduced) requestAnimationFrame(loop);
-  })();
+  const mobile = matchMedia('(max-width: 860px)').matches;
+  initSound(document.querySelector('[data-sound-toggle]')!);
 
-  /* reveal on scroll */
-  const io = new IntersectionObserver(
-    (entries) => entries.forEach((e) => e.isIntersecting && e.target.classList.add('in')),
-    { threshold: 0.12 },
-  );
-  document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
-
-  /* spine progress + current era pill */
-  const river = document.getElementById('river');
-  const fill = document.getElementById('spine-fill');
-  const eraPill = document.getElementById('era-now')!;
-  const eraLabel = document.getElementById('era-now-label')!;
-  const eras = [...document.querySelectorAll<HTMLElement>('.era')];
-  const onScroll = () => {
-    if (river && fill) {
-      const r = river.getBoundingClientRect();
-      const total = r.height - innerHeight * 0.5;
-      const done = Math.min(Math.max((innerHeight * 0.62 - r.top) / Math.max(total, 1), 0), 1);
-      fill.style.transform = `scaleY(${done})`;
-    }
-    let current: string | null = null;
-    for (const e of eras) {
-      if (e.getBoundingClientRect().top < innerHeight * 0.5) current = e.dataset.era ?? null;
-    }
-    if (current) {
-      eraPill.hidden = false;
-      eraLabel.textContent = current;
-    } else {
-      eraPill.hidden = true;
-    }
+  /* ============ detail sheets (all views share them) ============ */
+  const detail = document.getElementById('detail')!;
+  const sheets = [...detail.querySelectorAll<HTMLElement>('[data-detail]')];
+  const openDetail = (id: string) => {
+    sheets.forEach((s) => (s.hidden = s.dataset.detail !== id));
+    detail.hidden = false;
+    detail.querySelector('.detail-scroll')!.scrollTop = 0;
+    chime();
   };
-  addEventListener('scroll', onScroll, { passive: true });
-  onScroll();
+  const closeDetail = () => (detail.hidden = true);
+  document.addEventListener('click', (e) => {
+    const t = (e.target as HTMLElement).closest<HTMLElement>('[data-event-open]');
+    if (t) openDetail(t.dataset.eventOpen!);
+  });
+  document.getElementById('detail-close')?.addEventListener('click', closeDetail);
+  detail.addEventListener('click', (e) => { if (e.target === detail) closeDetail(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDetail(); });
+
+  /* ================= 5a · constellation ================= */
+  const starCanvas = document.getElementById('stars3d') as HTMLCanvasElement | null;
+  if (starCanvas && !mobile) {
+    type Star = {
+      id: string; name: string; sanskrit: string; cat: string; core: string;
+      founder: string; keyText: string; period: string;
+      pos: [number, number, number];
+      thinkers: { id: string; name: string; period: string }[];
+    };
+    const stars: Star[] = JSON.parse(starCanvas.dataset.stars!);
+
+    const renderer = new THREE.WebGLRenderer({ canvas: starCanvas, antialias: true });
+    renderer.setClearColor(0x07070d);
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.Fog(0x07070d, 14, 30);
+    const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
+    const HOME = new THREE.Vector3(0, 0, 12);
+    cam.position.copy(HOME);
+
+    const world = new THREE.Group();
+    scene.add(world);
+
+    const AMBER = new THREE.Color('#e8b45c');
+    const INDIGO = new THREE.Color('#7d9fe8');
+
+    /* dust: thousands of pulsing particles, clustered around each school */
+    {
+      const N_BG = 2600, PER = 130;
+      const total = N_BG + stars.length * PER;
+      const pos = new Float32Array(total * 3);
+      const col = new Float32Array(total * 3);
+      const phase = new Float32Array(total);
+      let p = 0;
+      const put = (x: number, y: number, z: number, c: THREE.Color) => {
+        pos[p * 3] = x; pos[p * 3 + 1] = y; pos[p * 3 + 2] = z;
+        col[p * 3] = c.r; col[p * 3 + 1] = c.g; col[p * 3 + 2] = c.b;
+        phase[p] = Math.random() * Math.PI * 2;
+        p++;
+      };
+      const dim = new THREE.Color('#3a4258');
+      for (let i = 0; i < N_BG; i++) {
+        put((Math.random() - 0.5) * 44, (Math.random() - 0.5) * 26, (Math.random() - 0.5) * 24 - 4, dim);
+      }
+      const g = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.5;
+      for (const s of stars) {
+        const c = (s.cat === 'nastika' ? INDIGO : AMBER).clone().multiplyScalar(0.75);
+        for (let i = 0; i < PER; i++) put(s.pos[0] + g(), s.pos[1] + g() * 0.7, s.pos[2] + g() * 0.7, c);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      geo.setAttribute('aPhase', new THREE.BufferAttribute(phase, 1));
+      const mat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: { uTime: { value: 0 } },
+        vertexShader: `
+          attribute float aPhase;
+          varying vec3 vColor;
+          varying float vTw;
+          uniform float uTime;
+          void main() {
+            vColor = color;
+            vTw = 0.55 + 0.45 * sin(uTime * 1.4 + aPhase);
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            gl_PointSize = (2.6 + 1.6 * vTw) * (10.0 / -mv.z);
+            gl_Position = projectionMatrix * mv;
+          }`,
+        fragmentShader: `
+          varying vec3 vColor;
+          varying float vTw;
+          void main() {
+            float d = length(gl_PointCoord - 0.5);
+            float a = smoothstep(0.5, 0.08, d) * vTw;
+            gl_FragColor = vec4(vColor, a);
+          }`,
+        vertexColors: true,
+      });
+      world.add(new THREE.Points(geo, mat));
+      (world as any).__dustMat = mat;
+    }
+
+    /* school stars: glowing sprites */
+    const starTex = (() => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const x = c.getContext('2d')!;
+      const grd = x.createRadialGradient(64, 64, 2, 64, 64, 62);
+      grd.addColorStop(0, 'rgba(255,255,255,1)');
+      grd.addColorStop(0.25, 'rgba(255,255,255,0.55)');
+      grd.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = grd;
+      x.fillRect(0, 0, 128, 128);
+      return new THREE.CanvasTexture(c);
+    })();
+
+    const sprites: { sprite: THREE.Sprite; star: Star }[] = [];
+    for (const s of stars) {
+      const mat = new THREE.SpriteMaterial({
+        map: starTex,
+        color: s.cat === 'nastika' ? INDIGO : AMBER,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const sp = new THREE.Sprite(mat);
+      const big = s.cat !== 'vedanta-subschool';
+      sp.scale.setScalar(big ? 1.5 : 0.95);
+      sp.position.set(...s.pos);
+      (sp as any).__star = s;
+      world.add(sp);
+      sprites.push({ sprite: sp, star: s });
+    }
+
+    /* vedanta family lines, always faintly present */
+    const lineMat = new THREE.LineBasicMaterial({ color: 0x33415e, transparent: true, opacity: 0.5 });
+    const vedanta = stars.find((s) => s.id === 'vedanta');
+    if (vedanta) {
+      for (const sub of stars.filter((s) => s.cat === 'vedanta-subschool')) {
+        const g = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(...vedanta.pos),
+          new THREE.Vector3(...sub.pos),
+        ]);
+        world.add(new THREE.Line(g, lineMat));
+      }
+    }
+
+    const size = () => {
+      const w = starCanvas.clientWidth, h = starCanvas.clientHeight;
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.setSize(w, h, false);
+      cam.aspect = w / h;
+      cam.updateProjectionMatrix();
+    };
+    size();
+    addEventListener('resize', size);
+
+    /* orbit drag */
+    let ry = 0, rx = 0, tRy = 0, tRx = 0, dragging = false, lx = 0, ly = 0;
+    starCanvas.addEventListener('pointerdown', (e) => { dragging = true; lx = e.clientX; ly = e.clientY; starCanvas.classList.add('dragging'); starCanvas.setPointerCapture(e.pointerId); });
+    starCanvas.addEventListener('pointermove', (e) => {
+      if (dragging) {
+        tRy += (e.clientX - lx) * 0.003;
+        tRx += (e.clientY - ly) * 0.002;
+        tRx = Math.max(-0.6, Math.min(0.6, tRx));
+        lx = e.clientX; ly = e.clientY;
+      }
+      mouse.x = (e.clientX / innerWidth) * 2 - 1;
+      mouse.y = -((e.clientY - starCanvas.getBoundingClientRect().top) / starCanvas.clientHeight) * 2 + 1;
+      mousePx.x = e.clientX; mousePx.y = e.clientY;
+    });
+    const endDrag = () => { dragging = false; starCanvas.classList.remove('dragging'); };
+    starCanvas.addEventListener('pointerup', endDrag);
+    starCanvas.addEventListener('pointercancel', endDrag);
+
+    /* hover + click */
+    const ray = new THREE.Raycaster();
+    const mouse = new THREE.Vector2(-2, -2);
+    const mousePx = { x: 0, y: 0 };
+    const card = document.getElementById('star-card')!;
+    const cardCat = document.getElementById('star-card-cat')!;
+    const cardName = document.getElementById('star-card-name')!;
+    const cardCore = document.getElementById('star-card-core')!;
+    let hovered: Star | null = null;
+
+    const panel = document.getElementById('school-panel')!;
+    const CAT_LABEL: Record<string, string> = {
+      astika: 'āstika · with the veda',
+      nastika: 'nāstika · without it',
+      'vedanta-subschool': 'vedānta · a reading of the end of the veda',
+    };
+    let zoomed: Star | null = null;
+    let camFrom = HOME.clone(), camTo = HOME.clone(), camT = 1;
+
+    function zoomTo(star: Star | null) {
+      zoomed = star;
+      camFrom = cam.position.clone();
+      camT = 0;
+      if (star) {
+        const p = new THREE.Vector3(...star.pos);
+        camTo = p.clone().add(new THREE.Vector3(0.6, 0.25, 4.2));
+        (document.getElementById('sp-cat')!).textContent = CAT_LABEL[star.cat] ?? star.cat;
+        (document.getElementById('sp-name')!).textContent = star.name;
+        (document.getElementById('sp-core')!).textContent = star.core;
+        (document.getElementById('sp-founder')!).textContent = star.founder || '—';
+        (document.getElementById('sp-text')!).textContent = star.keyText || '—';
+        (document.getElementById('sp-period')!).textContent = star.period;
+        const ul = document.getElementById('sp-thinkers')!;
+        ul.innerHTML = '';
+        document.getElementById('sp-thinkers-label')!.hidden = star.thinkers.length === 0;
+        for (const t of star.thinkers) {
+          const li = document.createElement('li');
+          const b = document.createElement('button');
+          b.textContent = `${t.name} · ${t.period}`;
+          b.addEventListener('click', () => openDetail(`philosopher/${t.id}`));
+          li.appendChild(b);
+          ul.appendChild(li);
+        }
+        panel.hidden = false;
+        chime(3);
+      } else {
+        camTo = HOME.clone();
+        panel.hidden = true;
+      }
+    }
+    document.getElementById('school-close')!.addEventListener('click', () => zoomTo(null));
+
+    let moved = 0;
+    starCanvas.addEventListener('pointerdown', () => (moved = 0));
+    starCanvas.addEventListener('pointermove', (e) => { if (dragging) moved += Math.abs(e.movementX) + Math.abs(e.movementY); });
+    starCanvas.addEventListener('click', () => {
+      if (moved > 6) return;
+      if (hovered) zoomTo(hovered);
+      else if (zoomed) zoomTo(null);
+    });
+
+    const clock = new THREE.Clock();
+    const tick = () => {
+      const t = clock.getElapsedTime();
+      ((world as any).__dustMat as THREE.ShaderMaterial).uniforms.uTime.value = t;
+
+      ry += (tRy - ry) * 0.06;
+      rx += (tRx - rx) * 0.06;
+      world.rotation.y = ry + (reduced ? 0 : Math.sin(t * 0.05) * 0.03);
+      world.rotation.x = rx;
+
+      if (camT < 1) {
+        camT = Math.min(1, camT + 0.022);
+        const e = 1 - Math.pow(1 - camT, 3);
+        cam.position.lerpVectors(camFrom, camTo, e);
+      }
+      cam.lookAt(zoomed ? new THREE.Vector3(...zoomed.pos) : new THREE.Vector3(0, 0, 0));
+
+      /* hover picking */
+      ray.setFromCamera(mouse, cam);
+      const hits = ray.intersectObjects(sprites.map((s) => s.sprite));
+      const h = hits.length ? ((hits[0].object as any).__star as Star) : null;
+      if (h !== hovered) {
+        hovered = h;
+        starCanvas.style.cursor = h ? 'pointer' : 'grab';
+        if (h) {
+          cardCat.textContent = CAT_LABEL[h.cat] ?? h.cat;
+          cardName.textContent = `${h.name} ${h.sanskrit}`;
+          cardCore.textContent = h.core;
+          card.hidden = false;
+        } else card.hidden = true;
+      }
+      if (!card.hidden) {
+        if (scrollY > innerHeight * 0.7) {
+          card.hidden = true; // the constellation is off-screen; retire its card
+        } else {
+          card.style.left = `${Math.min(mousePx.x + 18, innerWidth - 290)}px`;
+          card.style.top = `${mousePx.y + 18}px`;
+        }
+      }
+
+      renderer.render(scene, cam);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  /* ================= 5b · the river ================= */
+  const riverSec = document.getElementById('river');
+  const riverCanvas = document.getElementById('riverGl') as HTMLCanvasElement | null;
+  if (riverSec && riverCanvas && !mobile && !reduced) {
+    const meta = JSON.parse(riverSec.dataset.river!) as {
+      eras: { key: string; name: string; idx: number }[];
+      planes: { key: string; imgs: string[] }[];
+    };
+    const N = meta.eras.length;
+    (riverSec as HTMLElement).style.setProperty('--eras', String(N));
+
+    const renderer = new THREE.WebGLRenderer({ canvas: riverCanvas, antialias: true });
+    const scene = new THREE.Scene();
+    const cam = new THREE.PerspectiveCamera(55, 1, 0.1, 200);
+
+    /* era atmospheres */
+    const ERA_BG = ['#0d0a14', '#0a0d18', '#120a0e', '#0a1013', '#100c16', '#0b0f1a'].map((c) => new THREE.Color(c));
+    const ERA_GLOW = ['#e8c87c', '#9fb8e8', '#d4838f', '#8fd4bb', '#c9a35f', '#a8c4f0'].map((c) => new THREE.Color(c));
+    scene.fog = new THREE.Fog(ERA_BG[0], 10, 60);
+
+    /* the timeline thread: a long meandering spline */
+    const SEG = 16;
+    const pts: THREE.Vector3[] = [];
+    for (let i = 0; i <= N; i++) {
+      pts.push(new THREE.Vector3(i * SEG, Math.sin(i * 1.7) * 1.4, Math.cos(i * 1.1) * 1.6));
+    }
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const thread = new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 260, 0.035, 8, false),
+      new THREE.MeshBasicMaterial({ color: 0x87a5e8, transparent: true, opacity: 0.85 }),
+    );
+    scene.add(thread);
+    const threadGlow = new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 260, 0.16, 8, false),
+      new THREE.MeshBasicMaterial({ color: 0x4763a8, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false }),
+    );
+    scene.add(threadGlow);
+
+    /* drifting dust along the whole river */
+    {
+      const M = 2400;
+      const pos = new Float32Array(M * 3);
+      for (let i = 0; i < M; i++) {
+        pos[i * 3] = Math.random() * SEG * N;
+        pos[i * 3 + 1] = (Math.random() - 0.5) * 10;
+        pos[i * 3 + 2] = (Math.random() - 0.5) * 14;
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const m = new THREE.PointsMaterial({ color: 0x8fa8d8, size: 0.05, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending });
+      scene.add(new THREE.Points(g, m));
+    }
+
+    /* Vedic light beams in era 0 — the hymns as geometry */
+    for (let i = 0; i < 7; i++) {
+      const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.05, 0.4, 16, 6, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xe8c87c, transparent: true, opacity: 0.06, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+      );
+      beam.position.set(2 + i * 1.7, 2.5, -3 - (i % 3));
+      beam.rotation.z = (i % 2 ? 1 : -1) * 0.16;
+      scene.add(beam);
+    }
+
+    /* the Upheaval split — two dark walls parting at era index 2 */
+    const splitAt = 2 * SEG + SEG / 2;
+    for (const s of [-1, 1]) {
+      const wall = new THREE.Mesh(
+        new THREE.PlaneGeometry(10, 22),
+        new THREE.MeshBasicMaterial({ color: 0x160d12, transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
+      );
+      wall.position.set(splitAt, 0, s * 7.5);
+      wall.rotation.y = s * 0.4;
+      scene.add(wall);
+    }
+
+    /* systems era: an orderly lattice of nodes */
+    {
+      const M = 220;
+      const pos = new Float32Array(M * 3);
+      for (let i = 0; i < M; i++) {
+        pos[i * 3] = 3 * SEG + 2 + (i % 11) * 1.1;
+        pos[i * 3 + 1] = -2.5 + Math.floor((i / 11) % 5) * 1.15;
+        pos[i * 3 + 2] = -4 - Math.floor(i / 55) * 1.4;
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0x8fd4bb, size: 0.09, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending })));
+    }
+
+    /* floating memory fragments — real imagery on rippling planes */
+    const loader = new THREE.TextureLoader();
+    loader.setCrossOrigin('anonymous');
+    const ripplers: THREE.ShaderMaterial[] = [];
+    meta.planes.forEach((era, ei) => {
+      era.imgs.forEach((src, ii) => {
+        const mat = new THREE.ShaderMaterial({
+          transparent: true,
+          uniforms: {
+            uMap: { value: null },
+            uTime: { value: 0 },
+            uMouse: { value: new THREE.Vector2(0.5, 0.5) },
+            uOpacity: { value: 0.92 },
+          },
+          vertexShader: `
+            varying vec2 vUv;
+            uniform float uTime;
+            void main() {
+              vUv = uv;
+              vec3 p = position;
+              p.z += sin(uv.y * 6.0 + uTime * 0.8) * 0.06;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+            }`,
+          fragmentShader: `
+            varying vec2 vUv;
+            uniform sampler2D uMap;
+            uniform float uTime;
+            uniform vec2 uMouse;
+            uniform float uOpacity;
+            void main() {
+              float d = distance(vUv, uMouse);
+              vec2 warp = (vUv - uMouse) * 0.06 * exp(-d * 7.0) * sin(uTime * 2.2);
+              vec4 c = texture2D(uMap, vUv + warp);
+              float edge = smoothstep(0.0, 0.06, vUv.x) * smoothstep(1.0, 0.94, vUv.x)
+                         * smoothstep(0.0, 0.06, vUv.y) * smoothstep(1.0, 0.94, vUv.y);
+              gl_FragColor = vec4(c.rgb, c.a * uOpacity * edge);
+            }`,
+        });
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 4.1, 24, 24), mat);
+        mesh.position.set(ei * SEG + 5 + ii * 6.5, 0.4 + (ii ? -1.1 : 0.9), ii ? 3.4 : -3.8);
+        mesh.rotation.y = ii ? -0.5 : 0.5;
+        scene.add(mesh);
+        ripplers.push(mat);
+        loader.load(src, (tex) => {
+          tex.colorSpace = THREE.SRGBColorSpace;
+          mat.uniforms.uMap.value = tex;
+        });
+      });
+    });
+
+    /* post: chromatic aberration flash on era thresholds */
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, cam));
+    const rgb = new ShaderPass(RGBShiftShader);
+    rgb.uniforms.amount.value = 0;
+    composer.addPass(rgb);
+
+    const size = () => {
+      const w = riverCanvas.clientWidth, h = riverCanvas.clientHeight;
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+      renderer.setSize(w, h, false);
+      composer.setSize(w, h);
+      cam.aspect = w / h;
+      cam.updateProjectionMatrix();
+    };
+    size();
+    addEventListener('resize', size);
+
+    /* DOM strip + titles + rail */
+    const strip = document.getElementById('strip')!;
+    const titles = [...document.querySelectorAll<HTMLElement>('.era-title')];
+    const dots = [...document.querySelectorAll<HTMLElement>('.rail-dot[data-era-jump]')];
+    const hint = document.getElementById('river-hint')!;
+
+    dots.forEach((d) => {
+      d.addEventListener('click', () => {
+        const i = Number(d.dataset.eraJump);
+        const top = riverSec.offsetTop + (i / N) * (riverSec.offsetHeight - innerHeight) + 10;
+        scrollTo({ top, behavior: 'smooth' });
+        chime(i);
+      });
+    });
+    /* "step into this era" opens the era's first event, a doorway into the cards */
+    document.querySelectorAll<HTMLElement>('[data-era-open]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const grp = b.closest('.era-group')!;
+        const first = grp.querySelector<HTMLElement>('[data-event-open]');
+        first?.click();
+      });
+    });
+
+    let lastEra = -1, flash = 0;
+    const mouseN = new THREE.Vector2(0.5, 0.5);
+    addEventListener('pointermove', (e) => {
+      mouseN.set(e.clientX / innerWidth, 1 - e.clientY / innerHeight);
+    });
+
+    const clock = new THREE.Clock();
+    const up = new THREE.Vector3(0, 1, 0);
+    const tick = () => {
+      const t = clock.getElapsedTime();
+      const total = riverSec.offsetHeight - innerHeight;
+      const p = Math.min(Math.max((scrollY - riverSec.offsetTop) / Math.max(total, 1), 0), 1);
+
+      /* camera rides the spline, looking downstream */
+      const u = p * 0.985;
+      const at = curve.getPoint(u);
+      const ahead = curve.getPoint(Math.min(u + 0.012, 1));
+      cam.position.set(at.x - 2.2, at.y + 0.7, at.z + 5.6);
+      cam.lookAt(ahead.x + 2.0, ahead.y, ahead.z);
+      cam.up.copy(up);
+
+      /* era index + atmosphere lerp */
+      const f = p * N;
+      const ei = Math.min(Math.floor(f), N - 1);
+      const eu = f - ei;
+      const nj = Math.min(ei + 1, N - 1);
+      const bg = ERA_BG[ei % ERA_BG.length].clone().lerp(ERA_BG[nj % ERA_BG.length], eu);
+      renderer.setClearColor(bg);
+      (scene.fog as THREE.Fog).color.copy(bg);
+      thread.material.color.copy(ERA_GLOW[ei % ERA_GLOW.length].clone().lerp(ERA_GLOW[nj % ERA_GLOW.length], eu));
+
+      /* threshold flash */
+      if (ei !== lastEra) {
+        if (lastEra !== -1) flash = 1;
+        lastEra = ei;
+        titles.forEach((el, i) => el.classList.toggle('on', i === ei));
+        dots.forEach((d, i) => d.classList.toggle('active', i === ei));
+      }
+      flash = Math.max(0, flash - 0.03);
+      rgb.uniforms.amount.value = flash * 0.0045;
+
+      /* the DOM strip slides with the camera */
+      const stripW = strip.scrollWidth - innerWidth * 0.62;
+      strip.style.transform = `translate(${-p * stripW}px, -38%)`;
+      hint.style.opacity = String(Math.max(0, 1 - p * 8));
+
+      for (const m of ripplers) {
+        m.uniforms.uTime.value = t;
+        m.uniforms.uMouse.value.copy(mouseN);
+      }
+
+      composer.render();
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
 </script>
