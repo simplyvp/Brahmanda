@@ -3,20 +3,27 @@ import { getCollection, type CollectionEntry, type CollectionKey } from 'astro:c
 /**
  * The draft gate.
  *
- * In a production build (`astro build`), only entries with status "verified"
- * exist as far as the browsing UI is concerned — drafts are filtered out here,
- * before any page or component sees them, so unverified content cannot leak
- * into the published site.
+ * Every entry still carries `status: draft | verified` in its frontmatter —
+ * that is the internal ledger for the fact-checking pass, and /review still
+ * lists everything unverified.
  *
- * In local dev (`astro dev`), drafts ARE shown, marked with a DRAFT badge,
- * so the archive can be reviewed in situ. The /review page lists every draft
- * with its citations for the verification pass.
+ * ENFORCE_VERIFICATION is the master switch (decision 2026-07-07: fact-check
+ * later, publish everything for now, show no draft marks in the UI):
+ *
+ * - false (current): all content renders everywhere, including production
+ *   builds; no DRAFT badges or amber dots appear anywhere in the UI.
+ * - true: production builds contain only verified entries; dev shows drafts
+ *   with badges for review. Flip this back when the fact-checking pass begins.
  */
-export const SHOW_DRAFTS = import.meta.env.DEV;
+export const ENFORCE_VERIFICATION = false;
+
+/** Whether the UI should mark unverified entries (badges, amber dots). */
+export const SHOW_DRAFTS = ENFORCE_VERIFICATION && import.meta.env.DEV;
 
 type Statused = { data: { status: 'draft' | 'verified' } };
 
 export function isVisible(entry: Statused): boolean {
+  if (!ENFORCE_VERIFICATION) return true; // publish everything; status stays internal
   return SHOW_DRAFTS || entry.data.status === 'verified';
 }
 
