@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "devata-dev",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "eval \"$(/opt/homebrew/bin/brew shellenv)\" && cd /Users/vishnuprasad/Desktop/Claude/DevataArchive && pnpm dev"],
+      "port": 4321,
+      "autoPort": false
+    }
+  ]
+}

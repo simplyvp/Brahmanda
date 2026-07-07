@@ -1,0 +1,115 @@
+---
+import Base from '../layouts/Base.astro';
+import { getAllDrafts } from '../lib/content';
+
+/**
+ * The review view: every entry still in draft, with its citations and file
+ * path, so drafts can be checked against sources and flipped to verified.
+ *
+ * In a production build this page renders only a notice — draft titles,
+ * citations and file paths never reach the published site.
+ */
+const isDev = import.meta.env.DEV;
+const drafts = isDev ? await getAllDrafts() : [];
+
+const byCollection = new Map<string, typeof drafts>();
+for (const d of drafts) {
+  if (!byCollection.has(d.collection)) byCollection.set(d.collection, []);
+  byCollection.get(d.collection)!.push(d);
+}
+
+function describe(d: (typeof drafts)[number]): { title: string; cite: string } {
+  const data = d.entry.data as Record<string, unknown>;
+  const title = (data.title ?? data.name ?? d.entry.id) as string;
+  const cite =
+    (data.citation as string) ??
+    (Array.isArray(data.sources) ? (data.sources as string[]).join(' · ') : '') ??
+    '';
+  return { title, cite };
+}
+---
+
+<Base title="Devata — review drafts">
+  <main class="review">
+    <header>
+      <a class="pill" href="/">← back to the archive</a>
+      <h1>Review queue</h1>
+      {isDev ? (
+        <p class="lede">
+          {drafts.length} entries are in <span class="badge-draft">draft</span> and will
+          <strong> not appear in the published site</strong> until verified. To verify one:
+          check its content against the citation below, open the file, and change
+          <code>status: draft</code> to <code>status: verified</code>.
+        </p>
+      ) : (
+        <p class="lede">The review queue is available only in local development.</p>
+      )}
+    </header>
+
+    {[...byCollection.entries()].map(([collection, items]) => (
+      <section>
+        <h2 class="rule">{collection} · {items.length}</h2>
+        <ul>
+          {items.map((d) => {
+            const { title, cite } = describe(d);
+            return (
+              <li>
+                <div>
+                  <b>{title}</b>
+                  {cite && <p class="cite">{cite}</p>}
+                </div>
+                <code>{d.entry.filePath}</code>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    ))}
+  </main>
+</Base>
+
+<style>
+  .review {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 2.5rem 1.5rem 6rem;
+  }
+  header { margin-bottom: 2rem; }
+  h1 { font-family: var(--serif); font-weight: 500; font-size: 2.2rem; margin: 1.2rem 0 0.8rem; }
+  .lede { color: var(--ink-dim); line-height: 1.7; font-size: 0.95rem; }
+  .lede strong { color: var(--ink); }
+  code {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: #8d8471;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--hair);
+    border-radius: 6px;
+    padding: 0.15rem 0.45rem;
+    white-space: nowrap;
+  }
+  h2.rule {
+    font-family: var(--mono);
+    font-size: 0.64rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    margin: 2rem 0 0.8rem;
+  }
+  h2.rule::after { content: ''; flex: 1; height: 1px; background: var(--hair); }
+  ul { list-style: none; }
+  li {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    padding: 0.8rem 0.2rem;
+    border-bottom: 1px solid var(--hair);
+    flex-wrap: wrap;
+  }
+  li b { font-family: var(--serif); font-weight: 500; font-size: 1rem; }
+  .cite { font-family: var(--mono); font-size: 0.62rem; color: #7d7461; margin-top: 0.3rem; line-height: 1.6; }
+</style>
