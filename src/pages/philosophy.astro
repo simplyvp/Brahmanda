@@ -2,6 +2,7 @@
 import { render } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import { getVisible, SHOW_DRAFTS } from '../lib/content';
+import { searchUrl } from '../lib/cite';
 
 const texts = await getVisible('texts');
 const schools = await getVisible('schools');
@@ -231,7 +232,12 @@ const hasContent = events.length > 0 || schools.length > 0;
             {ev.img && (
               <figure class="hero">
                 <img src={ev.img.src} alt={d.name} loading="lazy" />
-                <figcaption>{ev.img.attribution} · {ev.img.license}</figcaption>
+                <figcaption>
+                  {ev.img.attribution} · {ev.img.license}
+                  {(ev.img as any).source && (
+                    <> · <a class="src-link" href={(ev.img as any).source} target="_blank" rel="noopener noreferrer">source ↗</a></>
+                  )}
+                </figcaption>
               </figure>
             )}
             <p class="eyebrow">
@@ -246,9 +252,21 @@ const hasContent = events.length > 0 || schools.length > 0;
             )}
             {ev.kind === 'philosopher' && d.works?.length > 0 && <p class="cite">works: {d.works.join(' · ')}</p>}
             {d.quote && (
-              <blockquote>“{d.quote}”{d.quoteSource && <cite>— {d.quoteSource}</cite>}</blockquote>
+              <blockquote>
+                “{d.quote}”
+                {d.quoteSource && (
+                  <cite>— <a class="src-link" href={searchUrl(d.quoteSource)} target="_blank" rel="noopener noreferrer">{d.quoteSource}</a></cite>
+                )}
+              </blockquote>
             )}
-            <p class="cite">sources: {d.sources.join(' · ')}</p>
+            <p class="cite">
+              sources: {d.sources.map((s: string, i: number) => (
+                <>
+                  {i > 0 && ' · '}
+                  <a class="src-link" href={searchUrl(s)} target="_blank" rel="noopener noreferrer">{s}</a>
+                </>
+              ))}
+            </p>
           </section>
         );
       })}

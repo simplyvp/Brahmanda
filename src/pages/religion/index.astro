@@ -3,6 +3,7 @@ import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import DeityPanel from '../../components/DeityPanel.astro';
 import { getVisible, SHOW_DRAFTS } from '../../lib/content';
+import { searchUrl } from '../../lib/cite';
 
 const lokas = (await getVisible('lokas')).sort((a, b) => a.data.order - b.data.order);
 const deities = await getVisible('deities');
@@ -147,7 +148,14 @@ const worldCount = worldLokas.length;
                         );
                       })}
                     </div>
-                    <p class="cite">sources: {L.sources.join(' · ')}</p>
+                    <p class="cite">
+                      sources: {L.sources.map((s: string, i: number) => (
+                        <>
+                          {i > 0 && ' · '}
+                          <a class="src-link" href={searchUrl(s)} target="_blank" rel="noopener noreferrer">{s}</a>
+                        </>
+                      ))}
+                    </p>
                   </article>
                 );
               })}
@@ -199,7 +207,14 @@ const worldCount = worldLokas.length;
                       })}
                     </div>
                   )}
-                  <p class="cite">sources: {L.sources.join(' · ')}</p>
+                  <p class="cite">
+                      sources: {L.sources.map((s: string, i: number) => (
+                        <>
+                          {i > 0 && ' · '}
+                          <a class="src-link" href={searchUrl(s)} target="_blank" rel="noopener noreferrer">{s}</a>
+                        </>
+                      ))}
+                    </p>
                 </div>
               </div>
             );

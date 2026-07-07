@@ -4,6 +4,7 @@ import Base from '../../layouts/Base.astro';
 import DeityPanel from '../../components/DeityPanel.astro';
 import MayaImage from '../../components/MayaImage.astro';
 import { getVisible, SHOW_DRAFTS } from '../../lib/content';
+import { searchUrl } from '../../lib/cite';
 
 export async function getStaticPaths() {
   const deities = await getVisible('deities');
@@ -121,7 +122,7 @@ const galleryJson = JSON.stringify(galleryImages);
         {deity.data.lokaNote && <p class="loka-note">{deity.data.lokaNote}</p>}
       </div>
       {heroImage && (
-        <p class="hero-credit">{heroImage.attribution} · {heroImage.license} · <a href={heroImage.source} target="_blank" rel="noreferrer">source</a></p>
+        <p class="hero-credit">{heroImage.attribution} · {heroImage.license} · <a class="src-link" href={heroImage.source} target="_blank" rel="noopener noreferrer">source ↗</a></p>
       )}
       <p class="scroll-cue" aria-hidden="true">↓</p>
     </section>
@@ -187,7 +188,9 @@ const galleryJson = JSON.stringify(galleryImages);
                     </p>
                     <h3>{s.story.data.title}</h3>
                     <div class="prose small"><StoryBody /></div>
-                    <p class="cite">{s.story.data.citation}</p>
+                    <p class="cite">
+                      <a class="src-link" href={searchUrl(s.story.data.citation)} target="_blank" rel="noopener noreferrer">{s.story.data.citation}</a>
+                    </p>
                   </article>
                 );
               })}
@@ -216,7 +219,14 @@ const galleryJson = JSON.stringify(galleryImages);
                 </p>
                 <h3>{t.temple.data.name}</h3>
                 <div class="prose small"><TempleBody /></div>
-                <p class="cite">sources: {t.temple.data.sources.join(' · ')}</p>
+                <p class="cite">
+                  sources: {t.temple.data.sources.map((s: string, i: number) => (
+                    <>
+                      {i > 0 && ' · '}
+                      <a class="src-link" href={searchUrl(s)} target="_blank" rel="noopener noreferrer">{s}</a>
+                    </>
+                  ))}
+                </p>
               </article>
             );
           })}

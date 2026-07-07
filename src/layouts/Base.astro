@@ -16,6 +16,16 @@ const { title, description = 'Brahmāṇḍa — the cosmic egg. The gods, and t
     <meta name="description" content={description} />
     <link rel="icon" href="/glyphs/vishnu.svg" type="image/svg+xml" />
     <title>{title}</title>
+
+    <!-- Google tag (gtag.js) -->
+    <script is:inline async src="https://www.googletagmanager.com/gtag/js?id=G-JG76EZ65L7"></script>
+    <script is:inline>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+
+      gtag('config', 'G-JG76EZ65L7');
+    </script>
   </head>
   <body>
     <slot />
@@ -64,6 +74,17 @@ const { title, description = 'Brahmāṇḍa — the cosmic egg. The gods, and t
     transition: color 0.2s, border-color 0.2s;
   }
   .pill:hover { color: var(--ink); border-color: #474035; }
+
+  /* source links: read as plain text until hovered, then reveal as a link */
+  a.src-link {
+    color: inherit;
+    text-decoration: none;
+  }
+  a.src-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    filter: brightness(1.4);
+  }
 
   .badge-draft {
     font-family: var(--mono);
