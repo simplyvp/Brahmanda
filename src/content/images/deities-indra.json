@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "deities", "id": "indra" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/36/Indra_deva.jpg/960px-Indra_deva.jpg",
+  "license": "Public domain",
+  "attribution": "Unknown artist",
+  "source": "https://commons.wikimedia.org/wiki/File:Indra_deva.jpg",
+  "status": "draft"
+}

@@ -1,6 +1,11 @@
 # Devata Archive
 
-**A visual, browsable archive of Hindu deities** — avatars, forms and manifestations; what each represents; the stories, with their traditions named; and real temples per form. Not a wiki with a search box: a dark, draggable canvas you explore the way you'd explore a family tree.
+**Indian religion and spirituality, as two rivers.** A three.js split landing offers two doors:
+
+- **/religion — देवता Devata:** the pantheon on a dark draggable canvas — deities, avatars and forms with real (licensed) imagery, stories with their traditions named, real temples.
+- **/philosophy — दर्शन Darshana:** the ways of seeing — Vedas, Upanishads, the nine schools, and the philosophers on a scroll-driven river of time.
+
+Current scope: see [docs/BRIEF-v1.md](docs/BRIEF-v1.md).
 
 ## Stack
 
@@ -31,9 +36,12 @@ src/content/
   deities/      one .md per deity            (tier 1 = deep, tier 2 = stub)
   forms/        avatars/forms, ref → deity   (e.g. the Dashavatara)
   stories/      ref → form/deity + tradition + citation
-  temples/      ref → form, place + sources
+  temples/      ref → form OR deity, place + sources
   traditions/   the Puranas, epics, records that stories/temples cite
-  images/       images.json — every image carries license + attribution
+  images/       one .json per image — license + attribution mandatory
+  texts/        Vedas, Upanishads, sutras     (philosophy timeline)
+  schools/      the darshanas                 (philosophy map)
+  philosophers/ thinkers on the timeline
   mantras/      ┐
   rituals/      ├ phase 2 — schemas exist, content intentionally empty
   symbols/      ┘

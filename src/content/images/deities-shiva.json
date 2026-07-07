@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "deities", "id": "shiva" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/1/1d/An_Oleograph_of_Shiva%2C_Parvati_and_Nandi_by_Raja_Ravi_Varma.jpg",
+  "license": "Public domain",
+  "attribution": "Raja Ravi Varma (1848-1906)",
+  "source": "https://commons.wikimedia.org/wiki/File:An_Oleograph_of_Shiva,_Parvati_and_Nandi_by_Raja_Ravi_Varma.jpg",
+  "status": "draft"
+}

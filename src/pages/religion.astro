@@ -1,0 +1,656 @@
+---
+import { render, getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import { getVisible, SHOW_DRAFTS } from '../lib/content';
+
+const deities = await getVisible('deities');
+const forms = await getVisible('forms');
+const stories = await getVisible('stories');
+const temples = await getVisible('temples');
+const images = await getVisible('images');
+const traditions = await getCollection('traditions');
+
+const traditionName = new Map(traditions.map((t) => [t.id, t.data.name]));
+const imageFor = new Map(images.map((i) => [`${i.data.target.collection}/${i.data.target.id}`, i.data]));
+
+/* ---- constellation layout ----
+ * Om at the origin; tier-1 deities as hubs on an inner ring, each with its
+ * ring of forms; tier-2 deities on a wide outer orbit. */
+const WORLD = 5600;
+const C = WORLD / 2;
+const HUB_R = 1050;
+const FORM_R = 340;
+const T2_R = 1980;
+
+const TIER1_ORDER = ['vishnu', 'shiva', 'devi', 'ganesha', 'brahma'];
+const tier1 = deities
+  .filter((d) => d.data.tier === 1)
+  .sort((a, b) => {
+    const ia = TIER1_ORDER.indexOf(a.id), ib = TIER1_ORDER.indexOf(b.id);
+    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+  });
+const tier2 = deities.filter((d) => d.data.tier === 2).sort((a, b) => a.data.name.localeCompare(b.data.name));
+
+type Node = {
+  id: string;
+  kind: 'deity' | 'form' | 'tier2';
+  x: number; y: number;
+  name: string;
+  meta: string;
+  glyph: string;
+  img?: { src: string; attribution: string };
+  draft: boolean;
+};
+const nodes: Node[] = [];
+const edges: { x1: number; y1: number; x2: number; y2: number; faint?: boolean }[] = [];
+const rad = (deg: number) => (deg * Math.PI) / 180;
+
+tier1.forEach((deity, di) => {
+  const a = rad(-90 + (di * 360) / Math.max(tier1.length, 1));
+  const dx = HUB_R * Math.cos(a);
+  const dy = HUB_R * Math.sin(a);
+  const img = imageFor.get(`deities/${deity.id}`);
+  nodes.push({
+    id: `deities/${deity.id}`, kind: 'deity', x: dx, y: dy,
+    name: deity.data.name, meta: deity.data.epithet ?? '',
+    glyph: deity.data.glyph,
+    img: img && { src: img.src, attribution: img.attribution },
+    draft: deity.data.status === 'draft',
+  });
+  edges.push({ x1: 0, y1: 0, x2: dx, y2: dy, faint: true });
+
+  const children = forms
+    .filter((f) => f.data.deity.id === deity.id)
+    .sort((x, y) => (x.data.order ?? 0) - (y.data.order ?? 0));
+  children.forEach((form, i) => {
+    // fan the forms outward, away from the Om at the center
+    const base = (a * 180) / Math.PI;
+    const full = children.length > 7;
+    const spread = full ? 360 : 200;
+    const start = full ? base : base - spread / 2;
+    const denom = Math.max(full ? children.length : children.length - 1, 1);
+    const fa = rad(start + (i * spread) / denom);
+    const fx = dx + FORM_R * Math.cos(fa);
+    const fy = dy + FORM_R * Math.sin(fa);
+    const fimg = imageFor.get(`forms/${form.id}`);
+    nodes.push({
+      id: `forms/${form.id}`, kind: 'form', x: fx, y: fy,
+      name: form.data.name,
+      meta: `${form.data.group ?? 'form'} · ${String(form.data.order ?? i + 1).padStart(2, '0')}`,
+      glyph: form.data.glyph,
+      img: fimg && { src: fimg.src, attribution: fimg.attribution },
+      draft: form.data.status === 'draft',
+    });
+    edges.push({ x1: dx, y1: dy, x2: fx, y2: fy });
+  });
+});
+
+tier2.forEach((deity, i) => {
+  const a = rad(-90 + 360 / (Math.max(tier1.length, 1) * 2) + (i * 360) / Math.max(tier2.length, 1));
+  const x = T2_R * Math.cos(a);
+  const y = T2_R * Math.sin(a);
+  const img = imageFor.get(`deities/${deity.id}`);
+  nodes.push({
+    id: `deities/${deity.id}`, kind: 'tier2', x, y,
+    name: deity.data.name, meta: deity.data.epithet ?? '',
+    glyph: deity.data.glyph,
+    img: img && { src: img.src, attribution: img.attribution },
+    draft: deity.data.status === 'draft',
+  });
+  edges.push({ x1: 0, y1: 0, x2: x, y2: y, faint: true });
+});
+
+/* ---- panel sheets: any entity + its stories (variant-grouped) + temples ---- */
+async function sheetFor(kind: 'deity' | 'form', entry: (typeof deities)[number] | (typeof forms)[number]) {
+  const key = kind === 'deity' ? 'deity' : 'form';
+  const own = stories.filter((s) => (s.data as any)[key]?.id === entry.id);
+  const groups = new Map<string, typeof own>();
+  for (const s of own) {
+    const gk = s.data.variantGroup ?? `single:${s.id}`;
+    if (!groups.has(gk)) groups.set(gk, []);
+    groups.get(gk)!.push(s);
+  }
+  return {
+    id: `${kind === 'deity' ? 'deities' : 'forms'}/${entry.id}`,
+    entry,
+    kind,
+    Content: (await render(entry)).Content,
+    image: imageFor.get(`${kind === 'deity' ? 'deities' : 'forms'}/${entry.id}`),
+    storyGroups: await Promise.all(
+      [...groups.values()].map((g) =>
+        Promise.all(g.map(async (s) => ({ story: s, Content: (await render(s)).Content }))),
+      ),
+    ),
+    temples: await Promise.all(
+      temples
+        .filter((t) => (t.data as any)[key]?.id === entry.id)
+        .map(async (t) => ({ temple: t, Content: (await render(t)).Content })),
+    ),
+    childForms:
+      kind === 'deity'
+        ? forms.filter((f) => f.data.deity.id === entry.id).sort((a, b) => (a.data.order ?? 0) - (b.data.order ?? 0))
+        : [],
+  };
+}
+
+const sheets = [
+  ...(await Promise.all(deities.map((d) => sheetFor('deity', d)))),
+  ...(await Promise.all(forms.map((f) => sheetFor('form', f)))),
+];
+---
+
+<Base title="Devata — the pantheon">
+  <main id="stage">
+    <canvas id="embers" aria-hidden="true"></canvas>
+    <div id="world" style={`width:${WORLD}px;height:${WORLD}px`}>
+      <svg id="edges" width={WORLD} height={WORLD} viewBox={`0 0 ${WORLD} ${WORLD}`}>
+        {edges.map((e) => (
+          <line x1={C + e.x1} y1={C + e.y1} x2={C + e.x2} y2={C + e.y2} class={e.faint ? 'faint' : ''} />
+        ))}
+      </svg>
+
+      <div class="om-node" style={`left:${C}px;top:${C}px`} aria-hidden="true">ॐ</div>
+
+      {nodes.map((n, i) => (
+        <button
+          class:list={['node', n.kind, { 'has-img': !!n.img }]}
+          style={`left:${C + n.x}px;top:${C + n.y}px;--d:${Math.min(i * 45, 1600)}ms`}
+          data-sheet-open={n.id}
+          aria-label={n.name}
+        >
+          <span class="tile">
+            {n.img ? (
+              <img class="photo" src={n.img.src} alt={n.name} loading="lazy" />
+            ) : (
+              <img class="mark" src={n.glyph} alt="" loading="lazy" />
+            )}
+            {SHOW_DRAFTS && n.draft && <i class="draft-dot" title="draft — not yet verified"></i>}
+          </span>
+          <span class="label">
+            <b>{n.name}</b>
+            <small>{n.meta}</small>
+          </span>
+        </button>
+      ))}
+    </div>
+  </main>
+
+  <header id="chrome-top">
+    <a class="pill" href="/">← two doors</a>
+    <span class="pill wordmark">देवता <em>the pantheon</em></span>
+    <span class="chrome-spacer"></span>
+    <a class="pill" href="/philosophy">darshana →</a>
+    <button class="pill" id="reset">reset view</button>
+    {SHOW_DRAFTS && <a class="pill" href="/review">review drafts</a>}
+  </header>
+  <div id="hint" class="pill">drag to explore · scroll to zoom · click a god</div>
+  {SHOW_DRAFTS && <div id="devnote" class="pill">draft preview — unverified entries carry <i class="draft-dot inline"></i></div>}
+
+  <aside id="panel" hidden>
+    <div class="panel-scroll">
+      <button class="pill" id="panel-close">close</button>
+
+      {sheets.map((p) => {
+        const Body = p.Content;
+        const d = p.entry.data as any;
+        return (
+          <section class="sheet" data-sheet={p.id} hidden>
+            {p.image && (
+              <figure class="hero">
+                <img src={p.image.src} alt={d.name} loading="lazy" />
+                <figcaption>
+                  {p.image.attribution} · {p.image.license} ·{' '}
+                  <a href={p.image.source} target="_blank" rel="noreferrer">source</a>
+                </figcaption>
+              </figure>
+            )}
+            <header class="sheet-head">
+              {!p.image && <img src={d.glyph} alt="" width="52" height="52" />}
+              <div>
+                <p class="eyebrow">
+                  {p.kind === 'deity' ? (d.tier === 1 ? 'deity' : 'deity · wider pantheon') : `${d.group ?? 'form'} · ${String(d.order ?? 0).padStart(2, '0')}`}
+                  {d.sanskrit && <span class="sk">{d.sanskrit}</span>}
+                </p>
+                <h1>{d.name}</h1>
+                <p class="meta-line">
+                  {p.kind === 'deity' ? d.epithet : d.represents}
+                  {SHOW_DRAFTS && d.status === 'draft' && <span class="badge-draft">draft</span>}
+                </p>
+              </div>
+            </header>
+
+            <div class="prose"><Body /></div>
+
+            {p.kind === 'form' && d.iconography && (
+              <p class="iconography"><span>iconography</span>{d.iconography}</p>
+            )}
+            {p.kind === 'form' && d.listVariantNote && (
+              <div class="variant-note">
+                <span class="eyebrow">list variant</span>
+                <p>{d.listVariantNote}</p>
+              </div>
+            )}
+
+            {p.childForms.length > 0 && (
+              <>
+                <h2 class="rule">forms</h2>
+                <div class="chips">
+                  {p.childForms.map((f) => (
+                    <button class="chip" data-sheet-open={`forms/${f.id}`}>{f.data.name}</button>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {p.storyGroups.length > 0 && <h2 class="rule">stories</h2>}
+            {p.storyGroups.map((group) => (
+              <div class:list={['story-group', { conflict: group.length > 1 }]}>
+                {group.length > 1 && (
+                  <p class="conflict-note">Traditions tell this differently — versions shown side by side, none preferred.</p>
+                )}
+                <div class="story-cards">
+                  {group.map((s) => {
+                    const StoryBody = s.Content;
+                    return (
+                      <article class="card">
+                        <p class="eyebrow">
+                          {traditionName.get(s.story.data.tradition.id) ?? s.story.data.tradition.id}
+                          {SHOW_DRAFTS && s.story.data.status === 'draft' && <span class="badge-draft">draft</span>}
+                        </p>
+                        <h3>{s.story.data.title}</h3>
+                        <div class="prose small"><StoryBody /></div>
+                        <p class="cite">{s.story.data.citation}</p>
+                      </article>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+
+            <h2 class="rule">temples</h2>
+            {p.temples.length === 0 ? (
+              <p class="pending">temple documentation pending — no temple is listed here until one is verified against sources.</p>
+            ) : (
+              <div class="temple-cards">
+                {p.temples.map((t) => {
+                  const TempleBody = t.Content;
+                  return (
+                    <article class="card">
+                      <p class="eyebrow">
+                        {[t.temple.data.place, t.temple.data.state ?? t.temple.data.country].filter(Boolean).join(', ')}
+                        {SHOW_DRAFTS && t.temple.data.status === 'draft' && <span class="badge-draft">draft</span>}
+                      </p>
+                      <h3>{t.temple.data.name}</h3>
+                      <div class="prose small"><TempleBody /></div>
+                      <p class="cite">sources: {t.temple.data.sources.join(' · ')}</p>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  </aside>
+</Base>
+
+<style>
+  #stage {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    cursor: grab;
+    background:
+      radial-gradient(1400px 900px at 50% 44%, #171008 0%, transparent 62%),
+      var(--bg);
+  }
+  #stage.dragging { cursor: grabbing; }
+  #embers { position: fixed; inset: 0; pointer-events: none; }
+
+  #world { position: absolute; top: 0; left: 0; transform-origin: 0 0; will-change: transform; }
+  #edges { position: absolute; inset: 0; }
+  #edges line { stroke: #2c251c; stroke-width: 1.1; }
+  #edges line.faint { stroke: #201b14; stroke-dasharray: 3 7; }
+
+  .om-node {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-size: 3.4rem;
+    color: #6b6048;
+    text-shadow: 0 0 44px rgba(220, 180, 100, 0.35);
+    animation: om-breathe 8s ease-in-out infinite;
+    pointer-events: none;
+  }
+  @keyframes om-breathe { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+
+  .node {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.7rem;
+    background: none;
+    border: none;
+    cursor: pointer;
+    font: inherit;
+    color: inherit;
+    animation: node-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    animation-delay: var(--d, 0ms);
+  }
+  @keyframes node-in {
+    from { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+  }
+
+  .tile {
+    position: relative;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    background: radial-gradient(circle at 38% 30%, #1c1812 0%, #12100c 70%);
+    box-shadow: 0 0 0 6px rgba(0, 0, 0, 0.25), 0 18px 50px rgba(0, 0, 0, 0.5);
+    transition: border-color 0.3s, transform 0.3s, box-shadow 0.3s;
+  }
+  .photo {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    filter: saturate(0.82) contrast(1.02) brightness(0.9);
+    transition: filter 0.4s, transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .node:hover .photo { filter: saturate(1.1) brightness(1.02); transform: scale(1.05); }
+
+  .node.deity .tile { width: 168px; height: 216px; border-radius: 16px; }
+  .node.deity .tile .mark { width: 72px; height: 72px; }
+  .node.form .tile { width: 108px; height: 108px; border-radius: 50%; }
+  .node.form .tile .mark { width: 46px; height: 46px; }
+  .node.tier2 .tile { width: 124px; height: 150px; border-radius: 14px; }
+  .node.tier2 .tile .mark { width: 52px; height: 52px; }
+  .node:hover .tile {
+    border-color: #5a5040;
+    transform: scale(1.04);
+    box-shadow: 0 0 0 6px rgba(0, 0, 0, 0.25), 0 22px 70px rgba(0, 0, 0, 0.65), 0 0 60px rgba(200, 150, 60, 0.08);
+  }
+
+  .draft-dot {
+    position: absolute;
+    top: 8px; right: 10px;
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--amber);
+    box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.4);
+  }
+  .draft-dot.inline { position: static; display: inline-block; margin: 0 0.15rem; box-shadow: none; }
+
+  .label { display: flex; flex-direction: column; align-items: center; gap: 0.18rem; pointer-events: none; }
+  .label b { font-family: var(--serif); font-weight: 500; font-size: 1.05rem; letter-spacing: 0.02em; }
+  .label small {
+    font-family: var(--mono);
+    font-size: 0.58rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+  }
+  .node.form .label { opacity: 0; transform: translateY(-4px); transition: opacity 0.25s, transform 0.25s; }
+  .node.form:hover .label, .node.form:focus-visible .label { opacity: 1; transform: none; }
+  .node.deity .label b { font-size: 1.45rem; }
+  .node.tier2 .label b { font-size: 0.95rem; }
+
+  #chrome-top { position: fixed; top: 1rem; left: 1rem; right: 1rem; display: flex; gap: 0.5rem; z-index: 20; flex-wrap: wrap; }
+  .chrome-spacer { flex: 1; }
+  .wordmark { color: var(--ink); }
+  .wordmark em { color: var(--amber); font-style: normal; margin-left: 0.4rem; text-transform: none; letter-spacing: 0.08em; }
+  #hint { position: fixed; bottom: 1.25rem; left: 50%; transform: translateX(-50%); z-index: 20; pointer-events: none; }
+  #devnote { position: fixed; bottom: 1.25rem; left: 1rem; z-index: 20; }
+
+  #panel {
+    position: fixed;
+    top: 0; right: 0; bottom: 0;
+    width: min(580px, 94vw);
+    z-index: 30;
+    background: color-mix(in srgb, var(--bg-raise) 94%, transparent);
+    border-left: 1px solid var(--line);
+    backdrop-filter: blur(14px);
+    box-shadow: -30px 0 80px rgba(0, 0, 0, 0.55);
+    animation: panel-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @keyframes panel-in { from { transform: translateX(40px); opacity: 0; } }
+  .panel-scroll { height: 100%; overflow-y: auto; padding: 1.25rem 1.5rem 4rem; }
+  #panel-close { position: sticky; top: 0; z-index: 2; }
+
+  .sheet { margin-top: 1.2rem; }
+  .hero { margin: 0 0 1.2rem; border-radius: 14px; overflow: hidden; border: 1px solid var(--hair); }
+  .hero img { width: 100%; max-height: 300px; object-fit: cover; display: block; }
+  .hero figcaption {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    letter-spacing: 0.06em;
+    color: #7d7461;
+    padding: 0.45rem 0.7rem;
+    background: rgba(0, 0, 0, 0.25);
+  }
+  .hero a { color: #9c8f74; }
+
+  .sheet-head { display: flex; gap: 1rem; align-items: flex-start; margin-bottom: 1.25rem; }
+  .sheet-head img { opacity: 0.9; margin-top: 0.3rem; }
+  .sheet h1 { font-family: var(--serif); font-weight: 500; font-size: 2.2rem; line-height: 1.05; margin: 0.15rem 0 0.4rem; }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;
+  }
+  .sk { font-family: var(--serif); text-transform: none; letter-spacing: 0; font-size: 0.9rem; color: var(--ink-dim); }
+  .meta-line { color: var(--ink-dim); font-size: 0.85rem; line-height: 1.5; display: flex; gap: 0.5rem; align-items: baseline; flex-wrap: wrap; }
+
+  .prose :global(p) { line-height: 1.65; margin: 0 0 0.9rem; color: #d5cec0; font-size: 0.95rem; }
+  .prose.small :global(p) { font-size: 0.85rem; color: #c6bfb1; }
+  .prose :global(strong) { color: var(--ink); font-weight: 600; }
+
+  .iconography {
+    font-size: 0.83rem; color: var(--ink-dim);
+    border-left: 2px solid var(--line);
+    padding-left: 0.9rem; margin: 1.1rem 0; line-height: 1.55;
+  }
+  .iconography span {
+    display: block;
+    font-family: var(--mono);
+    font-size: 0.6rem; letter-spacing: 0.18em; text-transform: uppercase;
+    margin-bottom: 0.25rem;
+  }
+  .variant-note { border: 1px solid color-mix(in srgb, var(--amber) 30%, transparent); border-radius: 10px; padding: 0.85rem 1rem; margin: 1.1rem 0; }
+  .variant-note p { font-size: 0.85rem; line-height: 1.55; color: #d5cec0; margin-top: 0.35rem; }
+
+  h2.rule {
+    font-family: var(--mono);
+    font-size: 0.64rem; letter-spacing: 0.2em; text-transform: uppercase;
+    color: var(--ink-dim);
+    display: flex; align-items: center; gap: 0.8rem;
+    margin: 1.8rem 0 0.9rem;
+  }
+  h2.rule::after { content: ''; flex: 1; height: 1px; background: var(--hair); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+  .chip {
+    font-family: var(--serif); font-size: 0.95rem;
+    color: #d5cec0;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--hair);
+    border-radius: 999px;
+    padding: 0.3rem 0.9rem;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .chip:hover { border-color: #51483a; color: var(--ink); }
+
+  .conflict-note { font-size: 0.78rem; color: var(--amber); font-family: var(--mono); letter-spacing: 0.04em; margin-bottom: 0.6rem; }
+  .story-cards { display: grid; gap: 0.8rem; }
+  @media (min-width: 900px) { .story-group.conflict .story-cards { grid-template-columns: 1fr 1fr; } }
+  .story-group { margin-bottom: 1.2rem; }
+
+  .card { border: 1px solid var(--hair); border-radius: 12px; padding: 1rem 1.1rem; background: rgba(0, 0, 0, 0.18); }
+  .card h3 { font-family: var(--serif); font-weight: 500; font-size: 1.1rem; margin: 0.45rem 0 0.6rem; }
+  .cite { font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.05em; color: #7d7461; line-height: 1.6; }
+  .temple-cards { display: grid; gap: 0.8rem; }
+  .pending {
+    font-family: var(--mono);
+    font-size: 0.72rem; letter-spacing: 0.06em;
+    color: var(--ink-dim);
+    border: 1px dashed var(--line);
+    border-radius: 10px;
+    padding: 0.9rem 1rem;
+    line-height: 1.7;
+  }
+</style>
+
+<script>
+  const stage = document.getElementById('stage')!;
+  const world = document.getElementById('world')!;
+  const panel = document.getElementById('panel')!;
+  const WORLD = world.offsetWidth;
+
+  /* ---- pan / zoom with inertia ---- */
+  let tx = 0, ty = 0, k = 1;
+  let vx = 0, vy = 0;
+  const apply = () => (world.style.transform = `translate(${tx}px, ${ty}px) scale(${k})`);
+  const homeK = () => Math.min(0.62, Math.min(innerWidth, innerHeight) / 2450);
+  const home = () => {
+    k = homeK();
+    tx = innerWidth / 2 - (WORLD / 2) * k;
+    ty = innerHeight / 2 - (WORLD / 2) * k;
+    vx = vy = 0;
+    apply();
+  };
+  home();
+
+  let dragging = false, moved = 0, px = 0, py = 0, lastT = 0;
+  stage.addEventListener('pointerdown', (e) => {
+    dragging = true; moved = 0;
+    px = e.clientX; py = e.clientY; lastT = performance.now();
+    vx = vy = 0;
+    stage.classList.add('dragging');
+    stage.setPointerCapture(e.pointerId);
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const now = performance.now();
+    const dx = e.clientX - px, dy = e.clientY - py;
+    moved += Math.abs(dx) + Math.abs(dy);
+    tx += dx; ty += dy;
+    const dt = Math.max(now - lastT, 1);
+    vx = (dx / dt) * 16; vy = (dy / dt) * 16;
+    px = e.clientX; py = e.clientY; lastT = now;
+    apply();
+  });
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    stage.classList.remove('dragging');
+    const coast = () => {
+      if (dragging || (Math.abs(vx) < 0.25 && Math.abs(vy) < 0.25)) return;
+      tx += vx; ty += vy;
+      vx *= 0.93; vy *= 0.93;
+      apply();
+      requestAnimationFrame(coast);
+    };
+    requestAnimationFrame(coast);
+  };
+  stage.addEventListener('pointerup', endDrag);
+  stage.addEventListener('pointercancel', endDrag);
+
+  stage.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const factor = Math.exp(-e.deltaY * 0.0015);
+    const nk = Math.min(2.2, Math.max(0.22, k * factor));
+    tx = e.clientX - ((e.clientX - tx) / k) * nk;
+    ty = e.clientY - ((e.clientY - ty) / k) * nk;
+    k = nk;
+    apply();
+  }, { passive: false });
+
+  /* fly-to animation */
+  let gliding = 0;
+  function glide(target: { x: number; y: number; k: number }) {
+    const id = ++gliding;
+    const s = { x: tx, y: ty, k };
+    const t0 = performance.now();
+    const step = () => {
+      if (id !== gliding) return;
+      const u = Math.min(1, (performance.now() - t0) / 620);
+      const e = 1 - Math.pow(1 - u, 3);
+      tx = s.x + (target.x - s.x) * e;
+      ty = s.y + (target.y - s.y) * e;
+      k = s.k + (target.k - s.k) * e;
+      apply();
+      if (u < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  document.getElementById('reset')?.addEventListener('click', () => {
+    closePanel();
+    const hk = homeK();
+    glide({ x: innerWidth / 2 - (WORLD / 2) * hk, y: innerHeight / 2 - (WORLD / 2) * hk, k: hk });
+  });
+  addEventListener('resize', () => { if (panel.hidden) home(); });
+
+  /* ---- ember motes ---- */
+  const embers = document.getElementById('embers') as HTMLCanvasElement;
+  const ectx = embers.getContext('2d')!;
+  const sizeEmbers = () => { embers.width = innerWidth; embers.height = innerHeight; };
+  sizeEmbers();
+  addEventListener('resize', sizeEmbers);
+  const motes = Array.from({ length: 70 }, () => ({
+    x: Math.random(), y: Math.random(),
+    r: 0.6 + Math.random() * 1.7,
+    s: 0.08 + Math.random() * 0.3,
+    p: Math.random() * Math.PI * 2,
+  }));
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let et = 0;
+  (function emberLoop() {
+    et += 0.016;
+    ectx.clearRect(0, 0, embers.width, embers.height);
+    for (const m of motes) {
+      const y = (((m.y - et * m.s * 0.02) % 1) + 1) % 1;
+      const x = (((m.x + Math.sin(et * 0.35 + m.p) * 0.012 + (tx / innerWidth) * 0.02) % 1) + 1) % 1;
+      const a = 0.1 + 0.1 * Math.sin(et * 1.4 + m.p);
+      ectx.beginPath();
+      ectx.arc(x * embers.width, y * embers.height, m.r, 0, 7);
+      ectx.fillStyle = `rgba(214, 168, 92, ${a})`;
+      ectx.fill();
+    }
+    if (!reduced) requestAnimationFrame(emberLoop);
+  })();
+
+  /* ---- sheets ---- */
+  const sheets = [...document.querySelectorAll<HTMLElement>('[data-sheet]')];
+  const openSheet = (id: string) => {
+    sheets.forEach((s) => (s.hidden = s.dataset.sheet !== id));
+    panel.hidden = false;
+    panel.querySelector('.panel-scroll')!.scrollTop = 0;
+  };
+  const closePanel = () => (panel.hidden = true);
+
+  document.querySelectorAll<HTMLElement>('[data-sheet-open]').forEach((el) => {
+    el.addEventListener('click', () => {
+      if (el.classList.contains('node') && moved > 6) return; // drag, not click
+      const id = el.dataset.sheetOpen!;
+      if (el.classList.contains('node')) {
+        const nx = parseFloat(el.style.left), ny = parseFloat(el.style.top);
+        const targetK = Math.max(k, 0.8);
+        glide({
+          x: innerWidth * (innerWidth > 900 ? 0.32 : 0.5) - nx * targetK,
+          y: innerHeight * 0.46 - ny * targetK,
+          k: targetK,
+        });
+      }
+      openSheet(id);
+    });
+  });
+  document.getElementById('panel-close')?.addEventListener('click', closePanel);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') closePanel(); });
+</script>

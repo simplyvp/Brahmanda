@@ -30,7 +30,7 @@ export async function getVisible<C extends CollectionKey>(
 
 /** All drafts across publishable collections — powers the /review page. */
 export async function getAllDrafts() {
-  const keys = ['deities', 'forms', 'stories', 'temples', 'images'] as const;
+  const keys = ['deities', 'forms', 'stories', 'temples', 'images', 'texts', 'schools', 'philosophers'] as const;
   const out: { collection: string; entry: CollectionEntry<(typeof keys)[number]> }[] = [];
   for (const key of keys) {
     const entries = await getCollection(key);

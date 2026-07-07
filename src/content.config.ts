@@ -1,5 +1,5 @@
 import { defineCollection, reference, z } from 'astro:content';
-import { glob, file } from 'astro/loaders';
+import { glob } from 'astro/loaders';
 
 /**
  * Every publishable entry carries a status. Nothing with status "draft"
@@ -76,35 +76,39 @@ const stories = defineCollection({
 });
 
 /**
- * A real, visitable temple linked to a specific form.
- * If no verified temple exists for a form, the UI shows
- * "temple documentation pending" — we never invent one.
+ * A real, visitable temple linked to a specific form, or to a deity
+ * directly (e.g. a jyotirlinga is Shiva's, not one narrative form's).
+ * If no verified temple exists, the UI shows "temple documentation
+ * pending" — we never invent one.
  */
 const temples = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/temples' }),
-  schema: z.object({
-    name: z.string(),
-    form: reference('forms'),
-    place: z.string(),
-    state: z.string().optional(),
-    country: z.string().default('India'),
-    lat: z.number().optional(),
-    lng: z.number().optional(),
-    sources: z.array(z.string()).min(1), // no citation, no draft
-    status,
-  }),
+  schema: z
+    .object({
+      name: z.string(),
+      form: reference('forms').optional(),
+      deity: reference('deities').optional(),
+      place: z.string(),
+      state: z.string().optional(),
+      country: z.string().default('India'),
+      lat: z.number().optional(),
+      lng: z.number().optional(),
+      sources: z.array(z.string()).min(1), // no citation, no draft
+      status,
+    })
+    .refine((t) => t.form || t.deity, { message: 'temple needs a form or a deity' }),
 });
 
 /**
  * Images live as data entries so license + attribution are mandatory,
- * not an afterthought. `target` points at the deity/form/temple the image
- * depicts. Until a public-domain image is verified for an entity, the UI
- * falls back to that entity's iconographic glyph.
+ * not an afterthought. One JSON file per image (the filename is the id);
+ * `target` points at the deity/form/temple the image depicts. Until an
+ * image with acceptable licensing exists for an entity, the UI falls
+ * back to that entity's iconographic glyph.
  */
 const images = defineCollection({
-  loader: file('./src/content/images/images.json'),
+  loader: glob({ pattern: '**/*.json', base: './src/content/images' }),
   schema: z.object({
-    id: z.string(),
     target: z.object({
       collection: z.enum(['deities', 'forms', 'temples']),
       id: z.string(),
@@ -113,6 +117,64 @@ const images = defineCollection({
     license: z.string(), // e.g. "Public domain", "CC BY-SA 4.0"
     attribution: z.string(), // artist / photographer / "Unknown, via ..."
     source: z.string(), // where it was obtained, e.g. Commons file page URL
+    status,
+  }),
+});
+
+/* ---- the Darshana side: texts, schools, philosophers ---- */
+
+/**
+ * A foundational text — Veda, Upanishad, sutra, epic. `periodStart` is an
+ * approximate composition year (negative = BCE) used only to place the
+ * entry on the timeline; `period` is the honest human-readable range.
+ */
+const texts = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/texts' }),
+  schema: z.object({
+    name: z.string(),
+    sanskrit: z.string().optional(),
+    category: z.enum(['veda', 'upanishad', 'itihasa', 'sutra', 'gita', 'other']),
+    veda: z.string().optional(), // for an upanishad: which Veda it attaches to
+    period: z.string(), // e.g. "c. 800–500 BCE (contested)"
+    periodStart: z.number(), // approx year for ordering; negative = BCE
+    coreIdea: z.string(), // one line
+    sources: z.array(z.string()).min(1),
+    status,
+  }),
+});
+
+/** A school of thought — the six darshanas, Vedanta subschools, nastika traditions. */
+const schools = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/schools' }),
+  schema: z.object({
+    name: z.string(),
+    sanskrit: z.string().optional(),
+    category: z.enum(['astika', 'nastika', 'vedanta-subschool']),
+    founderFigure: z.string().optional(), // traditional attribution, flagged as such
+    keyText: z.string().optional(),
+    coreIdea: z.string(),
+    period: z.string(),
+    periodStart: z.number(),
+    sources: z.array(z.string()).min(1),
+    status,
+  }),
+});
+
+/** A philosopher on the timeline. Quotes only with a named source. */
+const philosophers = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/philosophers' }),
+  schema: z.object({
+    name: z.string(),
+    sanskrit: z.string().optional(),
+    period: z.string(), // e.g. "c. 788–820 CE (trad.); 8th c. CE (scholarly)"
+    periodStart: z.number(),
+    school: reference('schools').optional(),
+    epithet: z.string().optional(), // e.g. "the great reconciler"
+    contributions: z.array(z.string()).min(1), // key ideas, short phrases
+    works: z.array(z.string()).optional(),
+    quote: z.string().optional(),
+    quoteSource: z.string().optional(),
+    sources: z.array(z.string()).min(1),
     status,
   }),
 });
@@ -161,6 +223,9 @@ export const collections = {
   stories,
   temples,
   images,
+  texts,
+  schools,
+  philosophers,
   mantras,
   rituals,
   symbols,

@@ -1,0 +1,8 @@
+{
+  "target": { "collection": "deities", "id": "surya" },
+  "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9d/Surya_the_sun_deity_driving_in_his_chariot._Gouache_drawing._Wellcome_V0045217.jpg/960px-Surya_the_sun_deity_driving_in_his_chariot._Gouache_drawing._Wellcome_V0045217.jpg",
+  "license": "CC BY 4.0",
+  "attribution": "Unknown artist",
+  "source": "https://commons.wikimedia.org/wiki/File:Surya_the_sun_deity_driving_in_his_chariot._Gouache_drawing._Wellcome_V0045217.jpg",
+  "status": "draft"
+}

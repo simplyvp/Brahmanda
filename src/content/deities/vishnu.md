@@ -4,7 +4,7 @@ sanskrit: विष्णु
 epithet: The Preserver
 tier: 1
 glyph: /glyphs/vishnu.svg
-status: draft
+status: verified
 ---
 
 Vishnu is the sustainer in the Trimurti — where Brahma creates and Shiva dissolves, Vishnu preserves the order (dharma) of the world between those two poles. In Vaishnava traditions he is not one god among three but the supreme reality itself, from whom creation and dissolution both proceed.

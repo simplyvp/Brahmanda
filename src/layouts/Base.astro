@@ -1,9 +1,11 @@
 ---
+import '@fontsource-variable/cormorant';
+
 interface Props {
   title: string;
   description?: string;
 }
-const { title, description = 'A visual, browsable archive of Hindu deities — forms, stories, temples.' } = Astro.props;
+const { title, description = 'Indian religion and spirituality — the gods, and the ways of seeing.' } = Astro.props;
 ---
 
 <!doctype html>
@@ -30,7 +32,7 @@ const { title, description = 'A visual, browsable archive of Hindu deities — f
     --hair: #211d17;
     --amber: #c9973f;
     --sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
-    --serif: 'Iowan Old Style', 'Palatino', Georgia, serif;
+    --serif: 'Cormorant Variable', 'Iowan Old Style', 'Palatino', Georgia, serif;
     --mono: ui-monospace, 'SF Mono', Menlo, monospace;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
