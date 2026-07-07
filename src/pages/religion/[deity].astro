@@ -3,6 +3,7 @@ import { render, getCollection } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import DeityPanel from '../../components/DeityPanel.astro';
 import MayaImage from '../../components/MayaImage.astro';
+import BrandMark from '../../components/BrandMark.astro';
 import { getVisible, SHOW_DRAFTS } from '../../lib/content';
 import { searchUrl } from '../../lib/cite';
 
@@ -94,7 +95,7 @@ const galleryJson = JSON.stringify(galleryImages);
 
   <header id="chrome-top">
     <a class="pill" href="/religion">← loka yātrā</a>
-    <span class="pill wordmark">brahmāṇḍa <em>{deity.data.name.toLowerCase()}</em></span>
+    <BrandMark href="/" label={deity.data.name.toLowerCase()} />
     <span class="chrome-spacer"></span>
     <a class="pill" href="/religion/web">pantheon web ⌘</a>
     <button class="pill" data-sound-toggle>sound · off</button>
@@ -383,7 +384,7 @@ const galleryJson = JSON.stringify(galleryImages);
   document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
 
   /* sound: toggle + a low om as the page opens (if enabled) */
-  initSound(document.querySelector('[data-sound-toggle]')!);
+  initSound(document.querySelector('[data-sound-toggle]')!, 'devata');
   addEventListener('pointerdown', () => setTimeout(omSwell, 300), { once: true });
 
   /* ---------- the floating ring gallery (pahari-style) ---------- */

@@ -2,6 +2,7 @@
 import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import DeityPanel from '../../components/DeityPanel.astro';
+import BrandMark from '../../components/BrandMark.astro';
 import { getVisible, SHOW_DRAFTS } from '../../lib/content';
 import { searchUrl } from '../../lib/cite';
 
@@ -76,7 +77,7 @@ const worldCount = worldLokas.length;
 
   <header id="chrome-top">
     <a class="pill" href="/">← two doors</a>
-    <span class="pill wordmark">brahmāṇḍa <em>the fourteen worlds</em></span>
+    <BrandMark href="/" label="the fourteen worlds" />
     <span class="chrome-spacer"></span>
     <a class="pill" href="/religion/web">pantheon web ⌘</a>
     <a class="pill" href="/philosophy">darshana →</a>
@@ -608,5 +609,5 @@ const worldCount = worldLokas.length;
   });
 
   /* ---------- sound ---------- */
-  initSound(document.querySelector('[data-sound-toggle]')!);
+  initSound(document.querySelector('[data-sound-toggle]')!, 'devata');
 </script>

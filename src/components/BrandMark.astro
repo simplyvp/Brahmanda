@@ -1,0 +1,54 @@
+---
+/**
+ * BrandMark — the Brahmāṇḍa identity as an icon, not text.
+ *
+ * A cosmic egg: the outer shell (aṇḍa), an inner covering, and the central
+ * bindu. Replaces the old text wordmark (which rendered the Devanagari
+ * unreliably). Optional `label` shows where you are; `href` makes it link home.
+ */
+interface Props {
+  href?: string;
+  label?: string;
+  class?: string;
+}
+const { href, label, class: cls } = Astro.props;
+const Tag = href ? 'a' : 'span';
+---
+
+<Tag
+  {...(href ? { href } : {})}
+  class:list={['brandmark', 'pill', cls]}
+  aria-label="Brahmāṇḍa"
+>
+  <svg class="bm-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+    <ellipse cx="16" cy="16" rx="8.5" ry="11" stroke="currentColor" stroke-width="1.3" />
+    <circle cx="16" cy="16" r="4.6" stroke="currentColor" stroke-width="1.1" opacity="0.7" />
+    <circle cx="16" cy="16" r="1.7" fill="currentColor" />
+  </svg>
+  {label && <em>{label}</em>}
+</Tag>
+
+<style>
+  .brandmark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    text-decoration: none;
+  }
+  .bm-icon {
+    width: 19px;
+    height: 19px;
+    color: #c9b98f;
+    flex: none;
+    display: block;
+  }
+  .brandmark:hover .bm-icon { color: #e9d9a8; }
+  .brandmark em {
+    font-style: normal;
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+  }
+</style>

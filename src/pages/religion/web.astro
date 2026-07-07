@@ -1,6 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import DeityPanel from '../../components/DeityPanel.astro';
+import BrandMark from '../../components/BrandMark.astro';
 import { getVisible, SHOW_DRAFTS } from '../../lib/content';
 
 const deities = await getVisible('deities');
@@ -141,7 +142,7 @@ tier2.forEach((deity, i) => {
 
   <header id="chrome-top">
     <a class="pill" href="/">← two doors</a>
-    <span class="pill wordmark">brahmāṇḍa <em>the pantheon web</em></span>
+    <BrandMark href="/" label="the pantheon web" />
     <span class="chrome-spacer"></span>
     <a class="pill" href="/religion">loka yatra ↑</a>
     <a class="pill" href="/philosophy">darshana →</a>
@@ -428,5 +429,5 @@ tier2.forEach((deity, i) => {
   })();
 
   /* sound */
-  initSound(document.querySelector('[data-sound-toggle]')!);
+  initSound(document.querySelector('[data-sound-toggle]')!, 'devata');
 </script>

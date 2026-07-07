@@ -1,6 +1,7 @@
 ---
 import { render } from 'astro:content';
 import Base from '../layouts/Base.astro';
+import BrandMark from '../components/BrandMark.astro';
 import { getVisible, SHOW_DRAFTS } from '../lib/content';
 import { searchUrl } from '../lib/cite';
 
@@ -95,7 +96,7 @@ const hasContent = events.length > 0 || schools.length > 0;
 <Base title="Brahmāṇḍa — Darshana, the ways of seeing">
   <header id="chrome-top">
     <a class="pill" href="/">← two doors</a>
-    <span class="pill wordmark">brahmāṇḍa <em>the ways of seeing</em></span>
+    <BrandMark href="/" label="the ways of seeing" />
     <span class="chrome-spacer"></span>
     <a class="pill" href="/religion">devata →</a>
     <button class="pill" data-sound-toggle>sound · off</button>
@@ -512,7 +513,7 @@ const hasContent = events.length > 0 || schools.length > 0;
 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const mobile = matchMedia('(max-width: 860px)').matches;
-  initSound(document.querySelector('[data-sound-toggle]')!);
+  initSound(document.querySelector('[data-sound-toggle]')!, 'darshana');
 
   /* ============ detail sheets (all views share them) ============ */
   const detail = document.getElementById('detail')!;
