@@ -8,7 +8,8 @@ import BrandMark from '../components/BrandMark.astro';
     <canvas id="gl" aria-hidden="true"></canvas>
 
     <header id="mark">
-      <BrandMark />
+      <!-- pure identity, not a control: pill chrome stripped so nothing looks clickable-but-dead -->
+      <BrandMark label="brahmāṇḍa" />
     </header>
 
     <a class="door left" href="/religion" data-side="-1">
@@ -65,6 +66,8 @@ import BrandMark from '../components/BrandMark.astro';
   }
   .wordmark { color: var(--ink); font-size: 0.74rem; }
   .wordmark em { font-style: normal; color: #c9b98f; font-family: var(--serif); font-size: 0.95rem; letter-spacing: 0; text-transform: none; }
+  #mark :global(.brandmark) { border-color: transparent; background: transparent; backdrop-filter: none; cursor: default; }
+  #mark :global(.brandmark em) { font-family: var(--serif); font-size: 0.95rem; letter-spacing: 0.04em; text-transform: none; color: #c9b98f; }
 
   .door-inner {
     max-width: 30rem;

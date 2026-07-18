@@ -1,10 +1,10 @@
 ---
 import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
-import DeityPanel from '../../components/DeityPanel.astro';
 import BrandMark from '../../components/BrandMark.astro';
 import { getVisible, SHOW_DRAFTS } from '../../lib/content';
 import { searchUrl } from '../../lib/cite';
+import SoundGlyph from '../../components/SoundGlyph.astro';
 
 const lokas = (await getVisible('lokas')).sort((a, b) => a.data.order - b.data.order);
 const deities = await getVisible('deities');
@@ -18,6 +18,8 @@ for (const i of images) {
 
 const deitiesIn = (lokaId: string) =>
   deities.filter((d) => d.data.loka?.id === lokaId);
+
+/* every god now has a place in the Devata Mandala — tiles dive straight in */
 
 const rendered = await Promise.all(
   lokas.map(async (l) => ({ loka: l, Content: (await render(l)).Content })),
@@ -79,9 +81,9 @@ const worldCount = worldLokas.length;
     <a class="pill" href="/">← two doors</a>
     <BrandMark href="/" label="the fourteen worlds" />
     <span class="chrome-spacer"></span>
-    <a class="pill" href="/religion/web">pantheon web ⌘</a>
+    <a class="pill" href="/religion/mandala">devata mandala ⌘</a>
     <a class="pill" href="/philosophy">darshana →</a>
-    <button class="pill" data-sound-toggle>sound · off</button>
+    <SoundGlyph />
     {SHOW_DRAFTS && <a class="pill" href="/review">review drafts</a>}
   </header>
 
@@ -125,11 +127,7 @@ const worldCount = worldLokas.length;
                 const Body = r.Content;
                 return (
                   <article class="abode reveal">
-                    <p class="eyebrow">{L.sanskrit} {SHOW_DRAFTS && L.status === 'draft' && <span class="badge-draft">draft</span>}</p>
-                    <h3>{L.name}</h3>
-                    <p class="residents">{L.residents}</p>
-                    <div class="prose small"><Body /></div>
-                    <div class="stations">
+                    <div class="stations crown-stations">
                       {deitiesIn(r.loka.id).map((d) => {
                         const img = imageFor.get(`deities/${d.id}`);
                         const inner = (
@@ -139,16 +137,14 @@ const worldCount = worldLokas.length;
                               {SHOW_DRAFTS && d.data.status === 'draft' && <i class="draft-dot"></i>}
                             </span>
                             <b>{d.data.name}</b>
-                            <small>{d.data.tier === 1 ? 'enter the world →' : d.data.epithet}</small>
                           </>
                         );
-                        return d.data.tier === 1 ? (
-                          <a class="station" href={`/religion/${d.id}`}>{inner}</a>
-                        ) : (
-                          <button class="station" data-sheet-open={`deities/${d.id}`}>{inner}</button>
-                        );
+                        return <a class="station" href={`/religion/mandala/${d.id}`}>{inner}</a>;
                       })}
                     </div>
+                    <p class="eyebrow">{L.sanskrit} {SHOW_DRAFTS && L.status === 'draft' && <span class="badge-draft">draft</span>}</p>
+                    <h3>{L.name}</h3>
+                    <p class="residents">{L.residents}</p>
                     <p class="cite">
                       sources: {L.sources.map((s: string, i: number) => (
                         <>
@@ -197,14 +193,10 @@ const worldCount = worldLokas.length;
                               {SHOW_DRAFTS && d.data.status === 'draft' && <i class="draft-dot"></i>}
                             </span>
                             <b>{d.data.name}</b>
-                            <small>{d.data.tier === 1 ? 'enter the world →' : d.data.epithet}</small>
+                            <small>{d.data.epithet}</small>
                           </>
                         );
-                        return d.data.tier === 1 ? (
-                          <a class="station" href={`/religion/${d.id}`}>{inner}</a>
-                        ) : (
-                          <button class="station" data-sheet-open={`deities/${d.id}`}>{inner}</button>
-                        );
+                        return <a class="station" href={`/religion/mandala/${d.id}`}>{inner}</a>;
                       })}
                     </div>
                   )}
@@ -229,12 +221,11 @@ const worldCount = worldLokas.length;
       <p>Below Pātāla, the texts say, Ananta-Śeṣa holds all the worlds on his hoods.</p>
       <div class="end-links">
         <a class="pill" href="#top" data-to-top>ascend again ↑</a>
-        <a class="pill" href="/religion/web">see the whole web ⌘</a>
+        <a class="pill" href="/religion/mandala">see the whole mandala ⌘</a>
       </div>
     </footer>
   </main>
 
-  <DeityPanel />
 </Base>
 
 <style define:vars={{}}>
@@ -369,6 +360,11 @@ const worldCount = worldLokas.length;
   }
   .abode h3 { font-family: var(--serif); font-weight: 500; font-size: 1.6rem; color: #efe7d6; margin: 0.3rem 0 0.4rem; }
   .abode .residents { font-size: 0.88rem; margin-top: 0; margin-bottom: 0.7rem; }
+
+  /* the god leads the card — image on top, whole tile is the way in */
+  .crown-stations { margin: 0 0 1.1rem; justify-content: center; }
+  .crown-stations .station { width: 100%; max-width: 170px; }
+  .crown-stations .station .tile { width: 100%; height: 190px; }
 
   .eyebrow {
     font-family: var(--mono);

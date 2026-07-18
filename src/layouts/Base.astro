@@ -1,11 +1,16 @@
 ---
 import '@fontsource-variable/cormorant';
+import ChatMark from '../components/ChatMark.astro';
 
 interface Props {
   title: string;
   description?: string;
 }
 const { title, description = 'Brahmāṇḍa — the cosmic egg. The gods, and the ways of seeing.' } = Astro.props;
+
+/* realm-level cursor (§4): one for everything under /religion, one under /philosophy */
+const path = Astro.url.pathname;
+const realm = path.startsWith('/religion') ? 'devata' : path.startsWith('/philosophy') ? 'darshana' : undefined;
 ---
 
 <!doctype html>
@@ -27,8 +32,9 @@ const { title, description = 'Brahmāṇḍa — the cosmic egg. The gods, and t
       gtag('config', 'G-JG76EZ65L7');
     </script>
   </head>
-  <body>
+  <body data-realm={realm}>
     <slot />
+    <ChatMark />
   </body>
 </html>
 
@@ -47,6 +53,8 @@ const { title, description = 'Brahmāṇḍa — the cosmic egg. The gods, and t
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; }
+  /* the type floor (DESIGN-LANGUAGE.md): body ≥18px, labels ≥13px, chrome ≥11px */
+  html { font-size: clamp(18px, 1.05vw + 14px, 20px); }
   body {
     background: var(--bg);
     color: var(--ink);
@@ -54,6 +62,10 @@ const { title, description = 'Brahmāṇḍa — the cosmic egg. The gods, and t
     -webkit-font-smoothing: antialiased;
   }
   ::selection { background: #3a3226; }
+
+  /* dual realm cursors — SVG with auto fallback (Safari keeps the default) */
+  body[data-realm='devata'] { cursor: url('/cursors/devata.svg') 13 3, auto; }
+  body[data-realm='darshana'] { cursor: url('/cursors/darshana.svg') 13 13, auto; }
 
   .pill {
     display: inline-flex;

@@ -3,6 +3,8 @@ name: Dwarkadhish Temple
 form: krishna
 place: Dwarka
 state: Gujarat
+lat: 22.2382
+lng: 68.9674
 sources:
   - Dwarkadhish temple administration
   - Char Dham pilgrimage tradition records

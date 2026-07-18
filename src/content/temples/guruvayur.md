@@ -3,6 +3,8 @@ name: Guruvayur Sri Krishna Temple
 form: krishna
 place: Guruvayur, Thrissur district
 state: Kerala
+lat: 10.5946
+lng: 76.0369
 sources:
   - Guruvayur Devaswom (official temple administration)
 status: draft

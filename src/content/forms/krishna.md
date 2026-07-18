@@ -7,6 +7,16 @@ order: 8
 represents: Divine fullness in play — love, statecraft and liberation held in one person.
 iconography: The dark, flute-playing cowherd with peacock feather; the charioteer of Arjuna delivering the Gita; the child with butter.
 glyph: /glyphs/krishna.svg
+ayudhas:
+  - name: Murali
+    sanskrit: मुरली
+    represents: the flute — an emptied reed; breath becomes music only in what has been hollowed of itself
+  - name: Mor-pankh
+    sanskrit: मयूरपिच्छ
+    represents: the peacock feather — a crown that weighs nothing, beauty worn lightly
+  - name: Panchajanya
+    sanskrit: पाञ्चजन्य
+    represents: the conch he sounds at Kurukshetra — the Gita opens with its blast
 status: draft
 ---
 

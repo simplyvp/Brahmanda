@@ -2,9 +2,17 @@
 name: Brahma
 sanskrit: ब्रह्मा
 epithet: The Creator
+line: The maker who spoke the worlds awake
+kin:
+  - deity: saraswati
+    relation: consort
 tier: 1
 glyph: /glyphs/brahma.svg
 loka: satyaloka
+vahana:
+  name: Hamsa
+  sanskrit: हंस
+  represents: The swan said to part milk from water — viveka, the discrimination that separates the real from the mixed.
 status: draft
 ---
 

@@ -1,0 +1,77 @@
+---
+/**
+ * The sound control — an icon whose motion is its state (DESIGN-LANGUAGE.md §5).
+ *
+ *  data-state="off"   still, dimmed rings
+ *  data-state="on"    rings ripple outward, like a struck bowl
+ *  data-state="armed" sound was on last visit but the AudioContext needs a
+ *                     gesture — rings pulse slowly, inviting the first touch
+ *
+ * sound.ts drives data-state; this component is markup + style only.
+ */
+---
+
+<button class="sound-glyph" data-sound-toggle data-state="off" aria-label="toggle sound" title="sound">
+  <svg viewBox="0 0 44 44" aria-hidden="true">
+    <circle class="dot" cx="22" cy="22" r="3.2" />
+    <circle class="ring r1" cx="22" cy="22" r="9" />
+    <circle class="ring r2" cx="22" cy="22" r="15" />
+    <circle class="ring r3" cx="22" cy="22" r="20" />
+  </svg>
+</button>
+
+<style>
+  .sound-glyph {
+    display: inline-grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--bg-raise) 82%, transparent);
+    backdrop-filter: blur(10px);
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+  .sound-glyph:hover { border-color: #474035; }
+  .sound-glyph svg { width: 28px; height: 28px; overflow: visible; }
+
+  .dot { fill: var(--ink-dim); transition: fill 0.3s; }
+  .ring {
+    fill: none;
+    stroke: var(--ink-dim);
+    stroke-width: 1.1;
+    opacity: 0.35;
+    transform-origin: 22px 22px;
+    transition: opacity 0.3s, stroke 0.3s;
+  }
+
+  /* on — the bowl is ringing */
+  .sound-glyph[data-state='on'] .dot { fill: var(--amber); }
+  .sound-glyph[data-state='on'] .ring { stroke: var(--amber); animation: sg-ripple 2.6s ease-out infinite; }
+  .sound-glyph[data-state='on'] .r2 { animation-delay: 0.45s; }
+  .sound-glyph[data-state='on'] .r3 { animation-delay: 0.9s; }
+  @keyframes sg-ripple {
+    0% { transform: scale(0.55); opacity: 0.85; }
+    100% { transform: scale(1.25); opacity: 0; }
+  }
+
+  /* armed — waiting for the first touch */
+  .sound-glyph[data-state='armed'] .dot { fill: var(--amber); }
+  .sound-glyph[data-state='armed'] .ring {
+    stroke: var(--amber);
+    stroke-dasharray: 3 5;
+    animation: sg-wait 2.4s ease-in-out infinite;
+  }
+  @keyframes sg-wait {
+    0%, 100% { opacity: 0.2; }
+    50% { opacity: 0.6; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sound-glyph .ring { animation: none !important; }
+    .sound-glyph[data-state='on'] .ring { opacity: 0.85; transform: none; }
+    .sound-glyph[data-state='armed'] .ring { opacity: 0.5; }
+  }
+</style>

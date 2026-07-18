@@ -2,10 +2,36 @@
 name: Ganesha
 sanskrit: गणेश
 epithet: Remover of Obstacles
+line: The gentle keeper of every beginning
+kin:
+  - deity: shiva
+    relation: parent
+  - deity: devi
+    relation: parent
+    note: As Pārvatī, who shaped him with her own hands
+  - deity: murugan
+    relation: sibling
 tier: 1
 glyph: /glyphs/ganesha.svg
 loka: svananda
 lokaNote: Svananda-dhama is specific to the Ganapatya tradition (Mudgala Purana); most traditions place Ganesha on Kailasa with his parents.
+vahana:
+  name: Mushika
+  sanskrit: मूषक
+  represents: The mouse — what gnaws quietly through every obstacle; the smallest of mounts beneath the remover of obstacles.
+ayudhas:
+  - name: Pasha
+    sanskrit: पाश
+    represents: the noose — what draws the seeker near, and holds obstacles fast
+  - name: Ankusha
+    sanskrit: अङ्कुश
+    represents: the elephant goad — what prods past inertia
+  - name: The broken tusk
+    sanskrit: एकदन्त
+    represents: his own tusk, broken off to write the Mahabharata — the scribe pays with himself
+  - name: Modaka
+    sanskrit: मोदक
+    represents: the sweet — the taste of practice completed
 status: draft
 ---
 

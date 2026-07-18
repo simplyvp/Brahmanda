@@ -1,0 +1,1102 @@
+---
+import { render } from 'astro:content';
+import Base from '../../../layouts/Base.astro';
+import BrandMark from '../../../components/BrandMark.astro';
+import SoundGlyph from '../../../components/SoundGlyph.astro';
+import { getVisible, getKinGraph } from '../../../lib/content';
+import { searchUrl } from '../../../lib/cite';
+
+/**
+ * The Devata Mandala — one continuous zoom-world (docs/DESIGN-LANGUAGE.md).
+ *
+ * Every state is a real static route rendering this same page; the slug only
+ * seeds the initial state, then history.pushState takes over — no page loads
+ * inside the experience.
+ *   /religion/mandala                the mandala: ॐ + the great gods
+ *   /religion/mandala/<god>          zoomed on one god (?lens=kin for kinship)
+ *   /religion/mandala/<god>/<sat>    level 3: a form, or stories/temples/mantras
+ *   /religion/mandala/lokas          the vertical loka axis
+ */
+
+export async function getStaticPaths() {
+  const deities = await getVisible('deities');
+  const forms = await getVisible('forms');
+  const stories = await getVisible('stories');
+  const temples = await getVisible('temples');
+  const mantras = await getVisible('mantras');
+  const paths: { params: { slug: string | undefined } }[] = [
+    { params: { slug: undefined } },
+    { params: { slug: 'lokas' } },
+  ];
+  for (const d of deities) {
+    paths.push({ params: { slug: d.id } });
+    for (const f of forms.filter((f) => f.data.deity.id === d.id)) {
+      paths.push({ params: { slug: `${d.id}/${f.id}` } });
+    }
+    if (stories.some((s) => s.data.deity?.id === d.id)) paths.push({ params: { slug: `${d.id}/stories` } });
+    if (temples.some((t) => t.data.deity?.id === d.id)) paths.push({ params: { slug: `${d.id}/temples` } });
+    if (mantras.some((m) => m.data.deity?.id === d.id)) paths.push({ params: { slug: `${d.id}/mantras` } });
+  }
+  return paths;
+}
+
+const { slug } = Astro.params;
+
+const deities = await getVisible('deities');
+const forms = await getVisible('forms');
+const images = await getVisible('images');
+const lokas = (await getVisible('lokas')).sort((a, b) => a.data.order - b.data.order);
+const kinEdges = await getKinGraph();
+const stories = await getVisible('stories');
+const temples = await getVisible('temples');
+const mantras = await getVisible('mantras');
+const traditions = await getVisible('traditions');
+
+const traditionName = new Map(traditions.map((t) => [t.id, t.data.name]));
+const FORM_PAGES = new Map([['krishna', '/religion/krishna']]);
+
+const imageFor = new Map<string, (typeof images)[number]['data']>();
+for (const i of images) {
+  const key = `${i.data.target.collection}/${i.data.target.id}`;
+  if (!imageFor.has(key)) imageFor.set(key, i.data);
+}
+
+/* rendered markdown bodies for the deep register */
+const storyR = await Promise.all(stories.map(async (s) => ({ s, Content: (await render(s)).Content })));
+const templeR = await Promise.all(temples.map(async (t) => ({ t, Content: (await render(t)).Content })));
+const formR = new Map(await Promise.all(forms.map(async (f) => [f.id, (await render(f)).Content] as const)));
+
+const storyFor = (key: string) =>
+  storyR
+    .filter(({ s }) => (s.data.form ? `forms/${s.data.form.id}` : s.data.deity ? `deities/${s.data.deity.id}` : '') === key)
+    .map(({ s, Content }) => ({
+      title: s.data.title,
+      tradition: traditionName.get(s.data.tradition.id) ?? s.data.tradition.id,
+      citation: s.data.citation,
+      variantGroup: s.data.variantGroup,
+      Content,
+    }));
+const templeFor = (key: string) =>
+  templeR
+    .filter(({ t }) => (t.data.form ? `forms/${t.data.form.id}` : t.data.deity ? `deities/${t.data.deity.id}` : '') === key)
+    .map(({ t, Content }) => ({ ...t.data, Content }));
+const mantraFor = (key: string) =>
+  mantras
+    .filter((m) => (m.data.form ? `forms/${m.data.form.id}` : m.data.deity ? `deities/${m.data.deity.id}` : '') === key)
+    .map((m) => m.data);
+
+/* ---- layout: ॐ at origin, the five great gods on one calm ring; the wider
+ * court rests further out, dark until kinship or a zoom-out wakes it ---- */
+const WORLD = 3600;
+const C = WORLD / 2;
+const HUB_R = 780;
+const KIN_R = 1230;
+const SAT_R = 265;
+const SAT_R2 = 445;
+
+const TIER1_ORDER = ['vishnu', 'shiva', 'devi', 'ganesha', 'brahma'];
+const tier1 = deities
+  .filter((d) => d.data.tier === 1)
+  .sort((a, b) => TIER1_ORDER.indexOf(a.id) - TIER1_ORDER.indexOf(b.id));
+const tier2 = deities.filter((d) => d.data.tier === 2).sort((a, b) => a.data.name.localeCompare(b.data.name));
+const inKin = new Set(kinEdges.flatMap((e) => [e.a, e.b]));
+
+const rad = (deg: number) => (deg * Math.PI) / 180;
+const pos = new Map<string, { x: number; y: number }>();
+pos.set('om', { x: 0, y: 0 });
+
+tier1.forEach((d, i) => {
+  const a = rad(-90 + (i * 360) / tier1.length);
+  pos.set(d.id, { x: HUB_R * Math.cos(a), y: HUB_R * Math.sin(a) });
+});
+
+/* kin-linked companions rest outward of the first great god they are kin to;
+ * the rest of the court fills the gaps on the same ring */
+const anchorOf = (id: string) => {
+  const e = kinEdges.find((e) => (e.a === id && pos.has(e.b)) || (e.b === id && pos.has(e.a)));
+  return e ? (e.a === id ? e.b : e.a) : null;
+};
+const usedAngles: number[] = [];
+const byAnchor = new Map<string, string[]>();
+for (const d of tier2.filter((d) => inKin.has(d.id))) {
+  const a = anchorOf(d.id) ?? tier1[0].id;
+  byAnchor.set(a, [...(byAnchor.get(a) ?? []), d.id]);
+}
+for (const [anchor, ids] of byAnchor) {
+  const base = Math.atan2(pos.get(anchor)!.y, pos.get(anchor)!.x);
+  ids.forEach((id, i) => {
+    const a = base + (i - (ids.length - 1) / 2) * rad(26);
+    pos.set(id, { x: KIN_R * Math.cos(a), y: KIN_R * Math.sin(a) });
+    usedAngles.push(a);
+  });
+}
+for (const d of tier2.filter((d) => !inKin.has(d.id))) {
+  let best = 0, bestScore = -1;
+  for (let c = 0; c < 36; c++) {
+    const a = rad(-90 + c * 10);
+    const score = Math.min(...usedAngles.map((u) => {
+      const diff = Math.abs(Math.atan2(Math.sin(a - u), Math.cos(a - u)));
+      return diff;
+    }), Math.PI);
+    if (score > bestScore) { bestScore = score; best = a; }
+  }
+  pos.set(d.id, { x: KIN_R * Math.cos(best), y: KIN_R * Math.sin(best) });
+  usedAngles.push(best);
+}
+
+type NodeVM = {
+  id: string; tier: 1 | 2;
+  x: number; y: number;
+  name: string; sanskrit?: string; line: string;
+  glyph: string;
+  img?: { src: string; attribution: string };
+};
+const nodeVMs: NodeVM[] = [...tier1, ...tier2].map((d) => {
+  const img = imageFor.get(`deities/${d.id}`);
+  return {
+    id: d.id, tier: d.data.tier,
+    ...pos.get(d.id)!,
+    name: d.data.name, sanskrit: d.data.sanskrit,
+    line: d.data.line ?? d.data.epithet ?? '',
+    glyph: d.data.glyph,
+    img: img && { src: img.src, attribution: img.attribution },
+  };
+});
+
+/* kin edges with midpoints for the relation captions */
+const edgeVMs = kinEdges
+  .filter((e) => pos.has(e.a) && pos.has(e.b))
+  .map((e) => {
+    const A = pos.get(e.a)!, B = pos.get(e.b)!;
+    return { ...e, x1: A.x, y1: A.y, x2: B.x, y2: B.y, mx: (A.x + B.x) / 2, my: (A.y + B.y) / 2 };
+  });
+
+/* ---- satellites: ring A = forms + mount; ring B = āyudhas + the deep
+ * satellites (stories / temples / mantras). Each stateful satellite is a
+ * level-3 zoom; chips bloom their meaning in place. ---- */
+type SatVM = {
+  god: string; x: number; y: number;
+  kind: 'form' | 'special' | 'chip';
+  slug?: string;            // present = it has a level-3 state
+  name: string; sub: string;
+  img?: string; glyph?: string; char?: string;
+  caption?: string;         // chips: the one-line meaning
+};
+const satVMs: SatVM[] = [];
+
+const ringPlace = (origin: { x: number; y: number }, items: number, r: number, baseDeg: number, spread: number) => {
+  const full = items > 8;
+  const sp = full ? 360 : spread;
+  const start = full ? baseDeg : baseDeg - sp / 2;
+  const denom = Math.max(full ? items : items - 1, 1);
+  return (i: number) => {
+    const a = rad(start + (i * sp) / denom);
+    return { x: origin.x + r * Math.cos(a), y: origin.y + r * Math.sin(a) };
+  };
+};
+
+for (const d of [...tier1, ...tier2]) {
+  const o = pos.get(d.id)!;
+  const away = (Math.atan2(o.y, o.x) * 180) / Math.PI;
+
+  const ringA: Omit<SatVM, 'god' | 'x' | 'y'>[] = [];
+  for (const f of forms.filter((f) => f.data.deity.id === d.id).sort((x, y) => (x.data.order ?? 0) - (y.data.order ?? 0))) {
+    ringA.push({
+      kind: 'form', slug: f.id,
+      name: f.data.name, sub: f.data.group ?? 'form',
+      img: imageFor.get(`forms/${f.id}`)?.src, glyph: f.data.glyph,
+    });
+  }
+  if (d.data.vahana) ringA.push({ kind: 'chip', name: d.data.vahana.name, sub: 'the mount', caption: d.data.vahana.represents });
+
+  const ringB: Omit<SatVM, 'god' | 'x' | 'y'>[] = [];
+  for (const a of d.data.ayudhas ?? []) ringB.push({ kind: 'chip', name: a.name, sub: 'āyudha', caption: a.represents });
+  const dStories = storyFor(`deities/${d.id}`);
+  if (dStories.length) ringB.push({ kind: 'special', slug: 'stories', name: 'Stories', sub: `${dStories.length} tellings`, char: '✶' });
+  const dTemples = templeFor(`deities/${d.id}`);
+  if (dTemples.length) ringB.push({ kind: 'special', slug: 'temples', name: 'Temples', sub: `${dTemples.length} places`, char: '⌂' });
+  const dMantras = mantraFor(`deities/${d.id}`);
+  if (dMantras.length) ringB.push({ kind: 'special', slug: 'mantras', name: 'Mantras', sub: `${dMantras.length} sounds`, char: 'म' });
+
+  if (ringA.length === 0) {
+    const place = ringPlace(o, ringB.length, SAT_R, away, 250);
+    ringB.forEach((it, i) => satVMs.push({ god: d.id, ...place(i), ...it }));
+  } else {
+    const placeA = ringPlace(o, ringA.length, SAT_R, away, 250);
+    ringA.forEach((it, i) => satVMs.push({ god: d.id, ...placeA(i), ...it }));
+    const placeB = ringPlace(o, ringB.length, SAT_R2, away + 180, 150);
+    ringB.forEach((it, i) => satVMs.push({ god: d.id, ...placeB(i), ...it }));
+  }
+}
+
+/* ---- blooms: the level-3 content panels, anchored beside their satellite ---- */
+type BloomVM = {
+  god: string; slug: string; x: number; y: number; side: 1 | -1;
+  kind: 'form' | 'stories' | 'temples' | 'mantras';
+  form?: (typeof forms)[number];
+};
+const bloomVMs: BloomVM[] = [];
+for (const s of satVMs) {
+  if (!s.slug) continue;
+  const g = pos.get(s.god)!;
+  const side: 1 | -1 = s.x >= g.x ? 1 : -1;
+  if (s.kind === 'form') {
+    bloomVMs.push({ god: s.god, slug: s.slug, x: s.x, y: s.y, side, kind: 'form', form: forms.find((f) => f.id === s.slug)! });
+  } else {
+    bloomVMs.push({ god: s.god, slug: s.slug, x: s.x, y: s.y, side, kind: s.slug as BloomVM['kind'] });
+  }
+}
+
+/* ---- the loka axis (vertical, revealed by the ॐ toggle) ---- */
+const AXIS_GAP = 210;
+const axisVMs = lokas.map((l, i) => ({
+  id: l.id,
+  name: l.data.name,
+  sanskrit: l.data.sanskrit,
+  zone: l.data.zone,
+  residents: l.data.residents,
+  gods: deities.filter((d) => d.data.loka?.id === l.id).map((d) => ({
+    id: d.id, name: d.data.name,
+    img: imageFor.get(`deities/${d.id}`)?.src, glyph: d.data.glyph,
+  })),
+  x: 0,
+  y: -((lokas.length - 1) * AXIS_GAP) / 2 + i * AXIS_GAP,
+}));
+const AXIS_TOP = -((lokas.length - 1) * AXIS_GAP) / 2;
+const AXIS_BOTTOM = -AXIS_TOP;
+
+/* per-node data the client script needs */
+const clientNodes = nodeVMs.map((n) => ({ id: n.id, x: n.x, y: n.y, tier: n.tier, name: n.name, line: n.line }));
+const clientEdges = edgeVMs.map((e) => ({ a: e.a, b: e.b, relation: e.relation, note: e.note ?? null }));
+const clientSats = satVMs.filter((s) => s.slug).map((s) => ({ god: s.god, slug: s.slug!, x: s.x, y: s.y, name: s.name }));
+const tier1Ids = tier1.map((d) => d.id);
+
+const parts = (slug ?? '').split('/');
+const focus = parts[0] && parts[0] !== 'lokas' ? nodeVMs.find((n) => n.id === parts[0]) : undefined;
+const title =
+  slug === 'lokas' ? 'Brahmāṇḍa — the loka axis'
+  : focus && parts[1] ? `Brahmāṇḍa — ${clientSats.find((s) => s.god === focus.id && s.slug === parts[1])?.name ?? parts[1]} · ${focus.name}`
+  : focus ? `Brahmāṇḍa — ${focus.name}, the Devata Mandala`
+  : 'Brahmāṇḍa — the Devata Mandala';
+---
+
+<Base title={title}>
+  <main id="stage" data-state="mandala">
+    <canvas id="depth" aria-hidden="true"></canvas>
+    <canvas id="embers" aria-hidden="true"></canvas>
+    <div id="world" style={`width:${WORLD}px;height:${WORLD}px`}>
+      <svg id="edges" width={WORLD} height={WORLD} viewBox={`0 0 ${WORLD} ${WORLD}`}>
+        {edgeVMs.map((e) => (
+          <line x1={C + e.x1} y1={C + e.y1} x2={C + e.x2} y2={C + e.y2} data-from={e.a} data-to={e.b} />
+        ))}
+      </svg>
+
+      <button class="om" id="om" style={`left:${C}px;top:${C}px`} aria-label="the loka axis">ॐ</button>
+
+      {nodeVMs.map((n, i) => (
+        <button
+          class="node"
+          data-node={n.id}
+          data-tier={n.tier}
+          style={`left:${C + n.x}px;top:${C + n.y}px;--d:${Math.min(i * 55, 900)}ms`}
+          aria-label={n.name}
+        >
+          <span class="tile">
+            {n.img ? <img class="photo" src={n.img.src} alt={n.name} loading="lazy" /> : <img class="mark" src={n.glyph} alt="" loading="lazy" />}
+          </span>
+          <span class="label">
+            <b>{n.name}</b>
+            <small>{n.line}</small>
+          </span>
+        </button>
+      ))}
+
+      {edgeVMs.map((e) => (
+        <span class="kin-cap" data-a={e.a} data-b={e.b} title={e.note} style={`left:${C + e.mx}px;top:${C + e.my}px`}>
+          {e.relation}{e.note && ' *'}
+        </span>
+      ))}
+
+      {satVMs.map((s) => (
+        <button
+          class:list={['sat', `sat-${s.kind}`]}
+          data-god={s.god}
+          {...(s.slug ? { 'data-sat-slug': s.slug } : {})}
+          style={`left:${C + s.x}px;top:${C + s.y}px`}
+        >
+          <span class="sat-tile">
+            {s.img ? <img src={s.img} alt="" loading="lazy" />
+              : s.char ? <i class="char">{s.char}</i>
+              : s.glyph ? <img class="mark" src={s.glyph} alt="" loading="lazy" />
+              : <i>·</i>}
+          </span>
+          <b>{s.name}</b>
+          <small>{s.sub}</small>
+          {s.caption && <span class="cap">{s.caption}</span>}
+        </button>
+      ))}
+
+      {bloomVMs.map((b) => (
+        <aside
+          class="bloom"
+          data-god={b.god}
+          data-sat-slug={b.slug}
+          data-no-cam
+          style={`left:${C + b.x + b.side * 100}px;top:${C + b.y}px;--side:${b.side}`}
+        >
+          {b.kind === 'form' && b.form && (() => {
+            const f = b.form!;
+            const FContent = formR.get(f.id)!;
+            const img = imageFor.get(`forms/${f.id}`);
+            const fStories = storyFor(`forms/${f.id}`);
+            const fTemples = templeFor(`forms/${f.id}`);
+            const fMantras = mantraFor(`forms/${f.id}`);
+            return (
+              <>
+                {img && <img class="b-img" src={img.src} alt={f.data.name} loading="lazy" />}
+                <p class="b-eyebrow">{f.data.group ?? 'form'}{f.data.order != null && ` · ${String(f.data.order).padStart(2, '0')}`}</p>
+                <h3>{f.data.name} {f.data.sanskrit && <span class="sk">{f.data.sanskrit}</span>}</h3>
+                <p class="b-line">{f.data.represents}</p>
+                {f.data.iconography && <p class="b-icono"><span>iconography</span> {f.data.iconography}</p>}
+                {f.data.listVariantNote && <p class="b-note">{f.data.listVariantNote}</p>}
+                <div class="b-prose"><FContent /></div>
+                {(f.data.vahana || f.data.ayudhas) && (
+                  <div class="b-gear">
+                    {f.data.vahana && <p><b>{f.data.vahana.name}</b> — {f.data.vahana.represents}</p>}
+                    {f.data.ayudhas?.map((a) => <p><b>{a.name}</b> — {a.represents}</p>)}
+                  </div>
+                )}
+                {fMantras.map((m) => (
+                  <div class="b-mantra">
+                    <p class="dev">{m.sanskrit}</p>
+                    <p class="translit">{m.transliteration}</p>
+                    <p class="trans">{m.translation}</p>
+                    <p class="b-cite">{m.sources.map((s, i) => <>{i > 0 && ' · '}<a class="src-link" href={searchUrl(s)} target="_blank" rel="noopener noreferrer">{s}</a></>)}</p>
+                  </div>
+                ))}
+                {fStories.map((st, i) => (
+                  <article class="b-story">
+                    <p class="b-eyebrow">{i > 0 && fStories[i - 1].variantGroup && fStories[i - 1].variantGroup === st.variantGroup ? 'another telling — ' : ''}{st.tradition}</p>
+                    <h4>{st.title}</h4>
+                    <div class="b-prose"><st.Content /></div>
+                    <p class="b-cite"><a class="src-link" href={searchUrl(st.citation)} target="_blank" rel="noopener noreferrer">{st.citation}</a></p>
+                  </article>
+                ))}
+                {fTemples.length > 0 && (
+                  <div class="b-temples">
+                    <p class="b-eyebrow">where the earth holds this form</p>
+                    {fTemples.map((t) => (
+                      <article class="b-temple">
+                        <h4>{t.name}</h4>
+                        <p class="b-place">{t.place}{t.state && `, ${t.state}`}</p>
+                        <div class="b-prose small"><t.Content /></div>
+                        {t.lat != null && t.lng != null && (
+                          <a class="pill" data-ext href={`https://www.google.com/maps?layer=c&cbll=${t.lat},${t.lng}`} target="_blank" rel="noopener noreferrer">view the approach ↗</a>
+                        )}
+                      </article>
+                    ))}
+                  </div>
+                )}
+                {FORM_PAGES.has(f.id) && <a class="pill b-deep" data-ext href={FORM_PAGES.get(f.id)}>enter {f.data.name}'s own world →</a>}
+              </>
+            );
+          })()}
+          {b.kind === 'stories' && (
+            <>
+              <p class="b-eyebrow">the tellings</p>
+              <h3>Stories</h3>
+              {storyFor(`deities/${b.god}`).map((st, i, arr) => (
+                <article class="b-story">
+                  <p class="b-eyebrow">{i > 0 && arr[i - 1].variantGroup && arr[i - 1].variantGroup === st.variantGroup ? 'another telling — ' : ''}{st.tradition}</p>
+                  <h4>{st.title}</h4>
+                  <div class="b-prose"><st.Content /></div>
+                  <p class="b-cite"><a class="src-link" href={searchUrl(st.citation)} target="_blank" rel="noopener noreferrer">{st.citation}</a></p>
+                </article>
+              ))}
+            </>
+          )}
+          {b.kind === 'temples' && (
+            <>
+              <p class="b-eyebrow">where the earth remembers</p>
+              <h3>Temples</h3>
+              <p class="b-note">street imagery almost never enters a sanctum — “the approach” shows the exterior where coverage exists.</p>
+              {templeFor(`deities/${b.god}`).map((t) => (
+                <article class="b-temple">
+                  <h4>{t.name}</h4>
+                  <p class="b-place">{t.place}{t.state && `, ${t.state}`}</p>
+                  <div class="b-prose small"><t.Content /></div>
+                  {t.lat != null && t.lng != null && (
+                    <a class="pill" data-ext href={`https://www.google.com/maps?layer=c&cbll=${t.lat},${t.lng}`} target="_blank" rel="noopener noreferrer">view the approach ↗</a>
+                  )}
+                  <p class="b-cite">{t.sources.map((s, i) => <>{i > 0 && ' · '}<a class="src-link" href={searchUrl(s)} target="_blank" rel="noopener noreferrer">{s}</a></>)}</p>
+                </article>
+              ))}
+            </>
+          )}
+          {b.kind === 'mantras' && (
+            <>
+              <p class="b-eyebrow">the sounds</p>
+              <h3>Mantras</h3>
+              {mantraFor(`deities/${b.god}`).map((m) => (
+                <div class="b-mantra">
+                  <h4>{m.name}</h4>
+                  <p class="dev">{m.sanskrit}</p>
+                  <p class="translit">{m.transliteration}</p>
+                  <p class="trans">{m.translation}</p>
+                  {m.audio && m.audioLicense && <audio controls preload="none" src={m.audio}></audio>}
+                  <p class="b-cite">{m.sources.map((s, i) => <>{i > 0 && ' · '}<a class="src-link" href={searchUrl(s)} target="_blank" rel="noopener noreferrer">{s}</a></>)}</p>
+                </div>
+              ))}
+            </>
+          )}
+        </aside>
+      ))}
+
+      <div id="axis">
+        {axisVMs.map((l) => (
+          <div class="axis-loka" data-zone={l.zone} style={`left:${C + l.x}px;top:${C + l.y}px`}>
+            <b>{l.name} <span class="sk">{l.sanskrit}</span></b>
+            <small>{l.residents}</small>
+            {l.gods.length > 0 && (
+              <span class="axis-gods">
+                {l.gods.map((g) => (
+                  <button class="axis-god" data-node-link={g.id} title={g.name}>
+                    {g.img ? <img src={g.img} alt={g.name} loading="lazy" /> : <img class="mark" src={g.glyph} alt={g.name} loading="lazy" />}
+                  </button>
+                ))}
+              </span>
+            )}
+          </div>
+        ))}
+        <a class="pill axis-descend" data-ext href="/religion" style={`left:${C}px;top:${C + AXIS_BOTTOM + 260}px`}>descend the full yātrā ↓</a>
+      </div>
+    </div>
+  </main>
+
+  <header id="chrome-top">
+    <a class="pill" href="/">← two doors</a>
+    <BrandMark href="/" label="the devata mandala" />
+    <span class="chrome-spacer"></span>
+    <button class="pill" id="court-pill">the wider court ✦</button>
+    <a class="pill" href="/religion">loka yatra ↓</a>
+    <a class="pill" href="/philosophy">darshana →</a>
+    <SoundGlyph />
+  </header>
+
+  <aside id="focus" hidden>
+    <button class="pill" id="focus-back">← the mandala</button>
+    <h2 id="focus-name"></h2>
+    <p id="focus-line"></p>
+    <div class="lenses" role="tablist" aria-label="view" id="focus-lenses">
+      <button class="lens" id="lens-world" role="tab">their world</button>
+      <button class="lens" id="lens-kin" role="tab">their kin</button>
+    </div>
+    <a class="pill" id="focus-deep" href="#">read the full story →</a>
+    <p class="kin-note" id="focus-note" hidden></p>
+  </aside>
+
+  <div id="hint" class="pill">drag to wander · pinch to dive · touch a god</div>
+</Base>
+
+<style>
+  #stage {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    cursor: grab;
+    touch-action: none;
+    background: var(--bg);
+  }
+  #stage.dragging { cursor: grabbing; }
+  #depth, #embers { position: fixed; inset: 0; pointer-events: none; }
+  #world { position: absolute; top: 0; left: 0; transform-origin: 0 0; will-change: transform; }
+
+  /* ---- kin threads: dark until kinship is asked for ---- */
+  #edges { position: absolute; inset: 0; }
+  #edges line { stroke: #4a3d28; stroke-width: 1.4; opacity: 0; transition: opacity 0.5s; }
+  #edges :global(line.lit) { opacity: 1; }
+  #edges :global(line.karma) { animation: karma-pulse 0.9s ease-out both; }
+  @keyframes karma-pulse {
+    25% { stroke: #e8b45c; stroke-width: 2.4; filter: drop-shadow(0 0 6px rgba(232, 180, 92, 0.9)); }
+  }
+
+  .om {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-size: 4rem;
+    font-family: var(--serif);
+    color: #a08c5e;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 1.5rem;
+    text-shadow: 0 0 44px rgba(220, 180, 100, 0.35);
+    animation: om-breathe 8s ease-in-out infinite;
+    transition: color 0.4s, transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+    z-index: 3;
+  }
+  .om:hover { color: #d8bc7e; transform: translate(-50%, -50%) scale(1.08); }
+  @keyframes om-breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+  /* in the axis view, ॐ rises to crown the worlds — still the way back */
+  #stage[data-state='lokas'] .om { color: #d8bc7e; transform: translate(-50%, -50%) translateY(-2100px); }
+  #stage[data-state='lokas'] .om:hover { transform: translate(-50%, -50%) translateY(-2100px) scale(1.08); }
+
+  /* ---- god nodes ---- */
+  .node {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.8rem;
+    background: none;
+    border: none;
+    cursor: pointer;
+    font: inherit;
+    color: inherit;
+    animation: node-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    animation-delay: var(--d, 0ms);
+    transition: opacity 0.6s, filter 0.6s;
+  }
+  @keyframes node-in { from { opacity: 0; transform: translate(-50%, -50%) scale(0.6); } }
+  @media (prefers-reduced-motion: reduce) {
+    .node { animation: none; }
+  }
+
+  .tile {
+    position: relative;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    background: radial-gradient(circle at 38% 30%, #1c1812 0%, #12100c 70%);
+    box-shadow: 0 0 0 6px rgba(0, 0, 0, 0.25), 0 18px 50px rgba(0, 0, 0, 0.5);
+    transition: border-color 0.3s, transform 0.3s, box-shadow 0.3s;
+  }
+  .photo { width: 100%; height: 100%; object-fit: cover; filter: saturate(0.82) brightness(0.9); transition: filter 0.4s, transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .node:hover .photo { filter: saturate(1.1) brightness(1.02); transform: scale(1.05); }
+  .node[data-tier='1'] .tile { width: 210px; height: 270px; border-radius: 18px; }
+  .node[data-tier='1'] .tile .mark { width: 84px; height: 84px; }
+  .node[data-tier='2'] .tile { width: 148px; height: 184px; border-radius: 15px; }
+  .node[data-tier='2'] .tile .mark { width: 58px; height: 58px; }
+  .node:hover .tile {
+    border-color: #5a5040;
+    transform: scale(1.04);
+    box-shadow: 0 0 0 6px rgba(0, 0, 0, 0.25), 0 22px 70px rgba(0, 0, 0, 0.65), 0 0 60px rgba(200, 150, 60, 0.1);
+  }
+
+  .label { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; pointer-events: none; text-align: center; max-width: 240px; }
+  .label b { font-family: var(--serif); font-weight: 500; font-size: 1.6rem; letter-spacing: 0.02em; }
+  .node[data-tier='2'] .label b { font-size: 1.15rem; }
+  .label small {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 0.85rem;
+    color: var(--ink-dim);
+    line-height: 1.35;
+    opacity: 0;
+    transform: translateY(-3px);
+    transition: opacity 0.35s, transform 0.35s;
+  }
+  .node:hover .label small, .node:focus-visible .label small { opacity: 1; transform: none; }
+
+  /* the wider court sleeps until kinship — or a zoom out — wakes it */
+  .node[data-tier='2'] { opacity: 0; pointer-events: none; }
+  .node[data-tier='2'].awake { opacity: 1; pointer-events: auto; }
+  #stage.court[data-state='mandala'] .node[data-tier='2'] { opacity: 1; pointer-events: auto; }
+
+  /* in god focus, everyone but the god and their lit kin recedes */
+  #stage[data-state='god'] .node.recede, #stage[data-state='sat'] .node.recede { opacity: 0.13; filter: saturate(0.4); pointer-events: none; }
+  #stage[data-state='god'] .node.is-focus .label small { opacity: 1; transform: none; }
+
+  /* ---- kin captions ---- */
+  .kin-cap {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #d8bc7e;
+    background: color-mix(in srgb, var(--bg) 78%, transparent);
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid rgba(216, 188, 126, 0.25);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.5s;
+  }
+  .kin-cap.lit { opacity: 1; }
+
+  /* ---- satellites ---- */
+  .sat {
+    position: absolute;
+    transform: translate(-50%, -50%) scale(0.7);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.3rem;
+    text-align: center;
+    background: none; border: none; cursor: pointer; font: inherit; color: inherit;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.5s, transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition-delay: var(--sd, 0ms);
+    max-width: 150px;
+  }
+  .sat.bloomed { opacity: 1; pointer-events: auto; transform: translate(-50%, -50%) scale(1); }
+  .sat.sat-active .sat-tile { border-color: var(--amber); box-shadow: 0 0 0 3px rgba(201, 151, 63, 0.25), 0 10px 30px rgba(0, 0, 0, 0.5); }
+  .sat-tile {
+    width: 92px; height: 92px;
+    border-radius: 50%;
+    overflow: hidden;
+    display: grid; place-items: center;
+    border: 1px solid var(--line);
+    background: radial-gradient(circle at 38% 30%, #1c1812 0%, #12100c 70%);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    transition: border-color 0.3s, box-shadow 0.3s, transform 0.3s;
+  }
+  .sat:hover .sat-tile { transform: scale(1.05); border-color: #5a5040; }
+  .sat-tile img { width: 100%; height: 100%; object-fit: cover; filter: saturate(0.85) brightness(0.92); }
+  .sat-tile img.mark { width: 40px; height: 40px; object-fit: contain; }
+  .sat-tile i { color: #c9b98f; font-style: normal; font-size: 1.7rem; font-family: var(--serif); }
+  .sat b { font-family: var(--serif); font-weight: 500; font-size: 0.95rem; }
+  .sat small { font-family: var(--mono); font-size: 0.58rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-dim); }
+  .sat-chip .sat-tile { width: 66px; height: 66px; }
+
+  /* chip captions — the meaning blooms in place */
+  .sat .cap {
+    position: absolute;
+    top: calc(100% + 0.4rem);
+    left: 50%;
+    transform: translateX(-50%) translateY(-4px);
+    width: 230px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 0.85rem;
+    line-height: 1.45;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--bg) 86%, transparent);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 0.55rem 0.7rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s, transform 0.35s;
+  }
+  .sat.cap-open .cap { opacity: 1; transform: translateX(-50%); }
+
+  /* ---- blooms: level-3 content panels ---- */
+  .bloom {
+    position: absolute;
+    z-index: 4;
+    width: 560px;
+    max-height: 680px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform: translate(calc((var(--side) - 1) * 50%), -50%) scale(0.94);
+    background: color-mix(in srgb, #14100c 92%, transparent);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 1.5rem 1.6rem;
+    box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(14px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.5s, transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .bloom.open { opacity: 1; pointer-events: auto; transform: translate(calc((var(--side) - 1) * 50%), -50%) scale(1); }
+  .bloom .b-img { width: 100%; max-height: 330px; object-fit: contain; border-radius: 12px; background: #0a0806; margin-bottom: 1rem; }
+  .bloom h3 { font-family: var(--serif); font-weight: 500; font-size: 1.8rem; line-height: 1.05; margin-bottom: 0.4rem; }
+  .bloom h4 { font-family: var(--serif); font-weight: 500; font-size: 1.25rem; margin: 0.2rem 0 0.35rem; }
+  .bloom .sk { font-size: 0.6em; color: var(--ink-dim); font-weight: 400; margin-left: 0.3rem; }
+  .b-eyebrow { font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.22em; text-transform: uppercase; color: var(--ink-dim); margin-bottom: 0.3rem; }
+  .b-line { font-family: var(--serif); font-style: italic; color: #cdbf9d; font-size: 1.02rem; line-height: 1.5; margin-bottom: 0.7rem; }
+  .b-icono { font-size: 0.85rem; color: var(--ink-dim); line-height: 1.55; margin-bottom: 0.6rem; }
+  .b-icono span { font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.18em; text-transform: uppercase; margin-right: 0.4rem; color: #8d8060; }
+  .b-note { font-size: 0.82rem; color: var(--ink-dim); font-style: italic; line-height: 1.5; margin-bottom: 0.7rem; }
+  .b-prose :global(p) { font-size: 0.92rem; line-height: 1.7; color: #d6cfc2; margin: 0 0 0.8rem; }
+  .b-prose.small :global(p) { font-size: 0.85rem; color: #c6bfb2; }
+  .b-gear { border-top: 1px solid var(--hair); padding-top: 0.7rem; margin: 0.4rem 0 0.7rem; }
+  .b-gear p { font-size: 0.85rem; color: var(--ink-dim); line-height: 1.5; margin-bottom: 0.35rem; }
+  .b-gear b { color: var(--ink); font-weight: 600; }
+  .b-story, .b-temple { border-top: 1px solid var(--hair); padding-top: 0.9rem; margin-top: 0.9rem; }
+  .b-place { font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); margin-bottom: 0.45rem; }
+  .b-cite { font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.04em; color: #776d57; line-height: 1.6; margin-top: 0.4rem; }
+  .b-mantra { border-top: 1px solid var(--hair); padding-top: 0.9rem; margin-top: 0.9rem; }
+  .b-mantra .dev { font-family: var(--serif); font-size: 1.5rem; color: #e9d9a8; line-height: 1.4; }
+  .b-mantra .translit { font-style: italic; color: var(--ink-dim); font-size: 0.92rem; margin: 0.2rem 0; }
+  .b-mantra .trans { font-size: 0.9rem; color: #d6cfc2; line-height: 1.55; }
+  .b-mantra audio { width: 100%; margin-top: 0.5rem; }
+  .b-deep { margin-top: 1rem; }
+  .bloom .pill { font-size: 0.62rem; }
+
+  /* ---- the loka axis ---- */
+  #axis { opacity: 0; pointer-events: none; transition: opacity 0.7s; }
+  #stage[data-state='lokas'] #axis { opacity: 1; pointer-events: auto; }
+  #stage[data-state='lokas'] .node { opacity: 0 !important; pointer-events: none !important; }
+  #stage[data-state='lokas'] .kin-cap, #stage[data-state='lokas'] #edges line { opacity: 0; }
+  .axis-loka {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    width: 520px;
+  }
+  .axis-loka b { font-family: var(--serif); font-weight: 500; font-size: 1.5rem; color: #efe7d6; display: block; }
+  .axis-loka .sk { font-size: 0.65em; color: #9a8fae; font-weight: 400; margin-left: 0.4rem; }
+  .axis-loka small { font-family: var(--serif); font-style: italic; font-size: 0.85rem; color: var(--ink-dim); line-height: 1.4; display: block; margin-top: 0.2rem; }
+  .axis-loka[data-zone='beyond'] b { color: #e9d9a8; }
+  .axis-gods { display: flex; gap: 0.5rem; justify-content: center; margin-top: 0.55rem; }
+  .axis-god {
+    width: 54px; height: 54px;
+    border-radius: 50%;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    background: radial-gradient(circle at 38% 30%, #1c1812 0%, #12100c 70%);
+    display: grid; place-items: center;
+    cursor: pointer;
+    padding: 0;
+    transition: border-color 0.3s, transform 0.3s;
+  }
+  .axis-god:hover { border-color: #d8bc7e; transform: scale(1.08); }
+  .axis-god img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+  .axis-god img.mark { width: 26px; height: 26px; object-fit: contain; }
+  .axis-descend { position: absolute; transform: translate(-50%, -50%); }
+
+  /* ---- chrome ---- */
+  #chrome-top { position: fixed; top: 1rem; left: 1rem; right: 1rem; display: flex; gap: 0.5rem; align-items: center; z-index: 20; flex-wrap: wrap; }
+  .chrome-spacer { flex: 1; }
+  .wordmark { color: var(--ink); }
+  .wordmark em { color: var(--amber); font-style: normal; margin-left: 0.4rem; text-transform: none; letter-spacing: 0.08em; }
+  #court-pill[hidden] { display: none; }
+  #hint { position: fixed; bottom: 1.25rem; left: 50%; transform: translateX(-50%); z-index: 20; pointer-events: none; transition: opacity 0.6s; }
+  #hint.fade { opacity: 0; }
+
+  /* ---- the focus card (chrome, not a popup: it names where you are) ---- */
+  #focus[hidden] { display: none; }
+  #focus [hidden] { display: none !important; }
+  #focus {
+    position: fixed;
+    left: 1.25rem;
+    bottom: 1.25rem;
+    z-index: 20;
+    max-width: 21rem;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.6rem;
+    animation: focus-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  @keyframes focus-in { from { opacity: 0; transform: translateY(14px); } }
+  #focus h2 { font-family: var(--serif); font-weight: 500; font-size: 2.1rem; line-height: 1; }
+  #focus p { font-family: var(--serif); font-style: italic; color: var(--ink-dim); font-size: 1rem; line-height: 1.45; }
+  .lenses { display: flex; gap: 0.4rem; }
+  .lenses[hidden] { display: none; }
+  .lens {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    padding: 0.45rem 0.9rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: none;
+    color: var(--ink-dim);
+    cursor: pointer;
+    transition: color 0.25s, border-color 0.25s, background 0.25s;
+  }
+  .lens.active { color: var(--bg); background: var(--amber); border-color: var(--amber); }
+  .kin-note { font-size: 0.8rem !important; }
+
+  @media (max-width: 700px) {
+    #focus { left: 1rem; right: 1rem; max-width: none; }
+    #hint { display: none; }
+    .bloom { width: 480px; }
+  }
+</style>
+
+<script define:vars={{ clientNodes, clientEdges, clientSats, tier1Ids, worldSize: WORLD, axisTop: AXIS_TOP }}>
+  window.__mandala = { nodes: clientNodes, edges: clientEdges, sats: clientSats, tier1: tier1Ids, world: worldSize, axisTop };
+</script>
+
+<script>
+  import { createCamera } from '../../../scripts/mandala/camera';
+  import { initHistory, parseState, type MandalaState } from '../../../scripts/mandala/state';
+  import { initDepth } from '../../../scripts/mandala/depth';
+  import { initKarma } from '../../../scripts/karma';
+  import { initSound, chime, omSwell } from '../../../scripts/sound';
+
+  type CN = { id: string; x: number; y: number; tier: 1 | 2; name: string; line: string };
+  type CE = { a: string; b: string; relation: string; note: string | null };
+  type CS = { god: string; slug: string; x: number; y: number; name: string };
+  const { nodes, edges, sats, tier1, world: WORLD, axisTop } = (window as any).__mandala as {
+    nodes: CN[]; edges: CE[]; sats: CS[]; tier1: string[]; world: number; axisTop: number;
+  };
+  const C = WORLD / 2;
+
+  const stage = document.getElementById('stage')!;
+  const world = document.getElementById('world')!;
+  const focusCard = document.getElementById('focus')!;
+  const hint = document.getElementById('hint')!;
+  const courtPill = document.getElementById('court-pill') as HTMLButtonElement;
+
+  const nodeEl = new Map<string, HTMLElement>();
+  document.querySelectorAll<HTMLElement>('.node').forEach((el) => nodeEl.set(el.dataset.node!, el));
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const satBy = new Map(sats.map((s) => [`${s.god}/${s.slug}`, s]));
+  const kinOf = (id: string) =>
+    edges.filter((e) => e.a === id || e.b === id).map((e) => ({ other: e.a === id ? e.b : e.a, relation: e.relation, note: e.note }));
+
+  const tier1Ids = new Set(tier1);
+
+  const depth = initDepth(document.getElementById('depth') as HTMLCanvasElement);
+
+  const cam = createCamera(stage, world, {
+    onChange(c) {
+      depth.update(c);
+      // zooming out past home reveals the wider court
+      if (stage.dataset.state === 'mandala') stage.classList.toggle('court', c.k < homeCam().k * 0.86);
+    },
+    onTap(target) {
+      const axisGod = target.closest<HTMLElement>('[data-node-link]');
+      if (axisGod) return nav.go({ kind: 'god', id: axisGod.dataset.nodeLink!, lens: 'world' });
+      const ext = target.closest<HTMLAnchorElement>('a[data-ext]');
+      if (ext) return void (ext.target === '_blank' ? window.open(ext.href, '_blank', 'noopener') : (location.href = ext.href));
+      const sat = target.closest<HTMLElement>('.sat');
+      if (sat) return tapSat(sat);
+      const node = target.closest<HTMLElement>('.node');
+      if (node) return tapNode(node.dataset.node!);
+      if (target.closest('#om')) return tapOm();
+    },
+  });
+  const karma = initKarma(document.getElementById('edges') as unknown as SVGElement);
+
+  /* ---- camera targets per state ---- */
+  const centerOn = (wx: number, wy: number, k: number, fy = 0.46) => ({
+    tx: innerWidth / 2 - (C + wx) * k,
+    ty: innerHeight * fy - (C + wy) * k,
+    k,
+  });
+  const homeCam = () => {
+    const k = Math.min(0.62, Math.min(innerWidth, innerHeight) / 2350);
+    return centerOn(0, 0, k, 0.5);
+  };
+  const camFor = (s: MandalaState) => {
+    if (s.kind === 'mandala') return homeCam();
+    if (s.kind === 'lokas') {
+      const k = Math.min(0.85, innerWidth / 1400);
+      return centerOn(0, axisTop + 60, k, 0.3);
+    }
+    if (s.kind === 'sat') {
+      const sat = satBy.get(`${s.god}/${s.sat}`);
+      const g = byId.get(s.god)!;
+      if (!sat) return centerOn(g.x, g.y, 1, 0.44);
+      const side = sat.x >= g.x ? 1 : -1;
+      const k = Math.min(1.0, Math.max(0.6, innerWidth / 1400));
+      return centerOn(sat.x + side * 300, sat.y, k, 0.5);
+    }
+    const n = byId.get(s.id)!;
+    if (s.lens === 'kin') {
+      // fit the whole family: bounding box of the god + every kin node
+      const fam = [n, ...kinOf(s.id).map((k) => byId.get(k.other)!).filter(Boolean)];
+      const xs = fam.map((f) => f.x), ys = fam.map((f) => f.y);
+      const bw = Math.max(...xs) - Math.min(...xs) + 900;
+      const bh = Math.max(...ys) - Math.min(...ys) + 900;
+      const k = Math.min(0.72, innerWidth / bw, innerHeight / bh);
+      return centerOn((Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2, k, 0.5);
+    }
+    const k = Math.min(1.35, Math.max(0.9, innerWidth / 1000));
+    return centerOn(n.x, n.y, k, 0.44);
+  };
+
+  /* ---- choreography ---- */
+  const allSats = [...document.querySelectorAll<HTMLElement>('.sat')];
+  const allBlooms = [...document.querySelectorAll<HTMLElement>('.bloom')];
+  const allCaps = [...document.querySelectorAll<HTMLElement>('.kin-cap')];
+  const allLines = [...document.querySelectorAll<SVGLineElement>('#edges line')];
+
+  function applyState(s: MandalaState) {
+    stage.dataset.state = s.kind;
+    hint.classList.toggle('fade', s.kind !== 'mandala');
+    courtPill.hidden = s.kind !== 'mandala';
+    if (s.kind !== 'mandala') stage.classList.remove('court');
+
+    const focusId = s.kind === 'god' ? s.id : s.kind === 'sat' ? s.god : null;
+    const lens = s.kind === 'god' ? s.lens : s.kind === 'sat' ? 'world' : null;
+    const kin = focusId && s.kind === 'god' ? kinOf(focusId) : [];
+    const kinIds = new Set(kin.map((k) => k.other));
+
+    /* nodes: focus glows, kin wake (kin lens), the rest recede */
+    for (const [id, el] of nodeEl) {
+      const isFocus = id === focusId;
+      const isKin = s.kind === 'god' && s.lens === 'kin' && kinIds.has(id);
+      el.classList.toggle('is-focus', isFocus);
+      el.classList.toggle('recede', !!focusId && !isFocus && !isKin);
+      if (byId.get(id)!.tier === 2) el.classList.toggle('awake', isKin || isFocus);
+    }
+
+    /* kin threads + captions light only in the kin lens */
+    const kinLens = s.kind === 'god' && s.lens === 'kin';
+    for (const line of allLines) {
+      line.classList.toggle('lit', kinLens && (line.dataset.from === focusId || line.dataset.to === focusId));
+    }
+    for (const cap of allCaps) {
+      cap.classList.toggle('lit', kinLens && (cap.dataset.a === focusId || cap.dataset.b === focusId));
+    }
+    if (kinLens && focusId) karma.ripple(focusId);
+
+    /* satellites bloom in the world lens and stay out at level 3 */
+    let si = 0;
+    for (const sat of allSats) {
+      const on = lens === 'world' && sat.dataset.god === focusId;
+      sat.style.setProperty('--sd', on ? `${Math.min(si++ * 55, 700)}ms` : '0ms');
+      sat.classList.toggle('bloomed', on);
+      sat.classList.toggle('sat-active', s.kind === 'sat' && sat.dataset.god === s.god && sat.dataset.satSlug === s.sat);
+      if (!on) sat.classList.remove('cap-open');
+    }
+
+    /* level-3 content panels */
+    for (const b of allBlooms) {
+      b.classList.toggle('open', s.kind === 'sat' && b.dataset.god === s.god && b.dataset.satSlug === s.sat);
+    }
+
+    /* the focus card names where you are */
+    if (focusId) {
+      const n = byId.get(focusId)!;
+      focusCard.hidden = false;
+      const backBtn = document.getElementById('focus-back')!;
+      const lenses = document.getElementById('focus-lenses')!;
+      const deep = document.getElementById('focus-deep') as HTMLAnchorElement;
+      const note = document.getElementById('focus-note')!;
+      if (s.kind === 'sat') {
+        const sat = satBy.get(`${s.god}/${s.sat}`);
+        backBtn.textContent = `← ${n.name}'s world`;
+        (document.getElementById('focus-name')!).textContent = sat?.name ?? s.sat;
+        (document.getElementById('focus-line')!).textContent = `in ${n.name}'s world`;
+        (lenses as HTMLElement).hidden = true;
+        deep.hidden = true;
+        note.hidden = true;
+      } else {
+        backBtn.textContent = '← the mandala';
+        (document.getElementById('focus-name')!).textContent = n.name;
+        (document.getElementById('focus-line')!).textContent = n.line;
+        (lenses as HTMLElement).hidden = false;
+        document.getElementById('lens-world')!.classList.toggle('active', lens === 'world');
+        document.getElementById('lens-kin')!.classList.toggle('active', s.kind === 'god' && s.lens === 'kin');
+        deep.hidden = !tier1Ids.has(focusId);
+        deep.href = `/religion/${focusId}`;
+        const noted = kinLens ? kin.filter((k) => k.note) : [];
+        note.hidden = noted.length === 0;
+        note.textContent = noted.map((k) => `* ${byId.get(k.other)?.name ?? k.other} — ${k.note}`).join('  ');
+      }
+    } else {
+      focusCard.hidden = true;
+    }
+
+    cam.glide(camFor(s));
+    if (s.kind === 'god') omSwell();
+  }
+
+  const nav = initHistory(applyState);
+
+  /* first paint: land in the state the URL names, without a glide.
+   * A background/prerendered tab can report a 0×0 viewport — wait it out. */
+  const firstPaint = () => {
+    if (innerWidth === 0 || innerHeight === 0) return requestAnimationFrame(firstPaint);
+    const s = parseState(location.pathname, location.search);
+    cam.set(camFor(s));
+    applyState(s);
+  };
+  firstPaint();
+
+  /* ---- interactions (taps arrive via the camera — see onTap above) ---- */
+  function tapNode(id: string) {
+    const cur = nav.current;
+    // touching the already-focused god turns the lens
+    if (cur.kind === 'god' && cur.id === id) {
+      nav.swap({ kind: 'god', id, lens: cur.lens === 'world' ? 'kin' : 'world' });
+    } else {
+      nav.go({ kind: 'god', id, lens: 'world' });
+    }
+  }
+  function tapSat(el: HTMLElement) {
+    const slug = el.dataset.satSlug;
+    if (slug) {
+      chime(3);
+      nav.go({ kind: 'sat', god: el.dataset.god!, sat: slug });
+    } else {
+      el.classList.toggle('cap-open'); // a chip: its meaning blooms in place
+      chime(5);
+    }
+  }
+  function tapOm() {
+    chime(0);
+    nav.go(nav.current.kind === 'lokas' ? { kind: 'mandala' } : { kind: 'lokas' });
+  }
+
+  nodeEl.forEach((el, id) => {
+    el.addEventListener('pointerenter', () => { chime([...nodeEl.keys()].indexOf(id)); });
+    // keyboard activation (Enter/Space) arrives as a click with detail 0
+    el.addEventListener('click', (e) => { if (e.detail === 0) tapNode(id); });
+  });
+  document.getElementById('om')!.addEventListener('click', (e) => { if (e.detail === 0) tapOm(); });
+  allSats.forEach((el) => el.addEventListener('click', (e) => { if (e.detail === 0) tapSat(el); }));
+
+  document.getElementById('focus-back')!.addEventListener('click', () => {
+    const c = nav.current;
+    nav.go(c.kind === 'sat' ? { kind: 'god', id: c.god, lens: 'world' } : { kind: 'mandala' });
+  });
+  document.getElementById('lens-world')!.addEventListener('click', () => {
+    const c = nav.current;
+    if (c.kind === 'god') nav.swap({ ...c, lens: 'world' });
+  });
+  document.getElementById('lens-kin')!.addEventListener('click', () => {
+    const c = nav.current;
+    if (c.kind === 'god') nav.swap({ ...c, lens: 'kin' });
+  });
+  courtPill.addEventListener('click', () => {
+    const k = Math.min(innerWidth, innerHeight) / (2 * 1650);
+    cam.glide({ tx: innerWidth / 2 - C * k, ty: innerHeight / 2 - C * k, k });
+    chime(1);
+  });
+
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const c = nav.current;
+    if (c.kind === 'sat') nav.go({ kind: 'god', id: c.god, lens: 'world' });
+    else if (c.kind !== 'mandala') nav.go({ kind: 'mandala' });
+  });
+  addEventListener('resize', () => cam.set(camFor(nav.current)));
+
+  /* ---- ember motes ---- */
+  const embers = document.getElementById('embers') as HTMLCanvasElement;
+  const ectx = embers.getContext('2d')!;
+  const sizeEmbers = () => { embers.width = innerWidth; embers.height = innerHeight; };
+  sizeEmbers();
+  addEventListener('resize', sizeEmbers);
+  const motes = Array.from({ length: 70 }, () => ({
+    x: Math.random(), y: Math.random(),
+    r: 0.6 + Math.random() * 1.7,
+    s: 0.08 + Math.random() * 0.3,
+    p: Math.random() * Math.PI * 2,
+  }));
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let et = 0;
+  (function emberLoop() {
+    et += 0.016;
+    ectx.clearRect(0, 0, embers.width, embers.height);
+    for (const m of motes) {
+      const y = (((m.y - et * m.s * 0.02) % 1) + 1) % 1;
+      const x = (((m.x + Math.sin(et * 0.35 + m.p) * 0.012) % 1) + 1) % 1;
+      const a = 0.1 + 0.1 * Math.sin(et * 1.4 + m.p);
+      ectx.beginPath();
+      ectx.arc(x * embers.width, y * embers.height, m.r, 0, 7);
+      ectx.fillStyle = `rgba(214, 168, 92, ${a})`;
+      ectx.fill();
+    }
+    if (!reduced) requestAnimationFrame(emberLoop);
+  })();
+
+  /* sound */
+  initSound(document.querySelector('[data-sound-toggle]')!, 'devata');
+</script>

@@ -1,0 +1,353 @@
+---
+import Base from '../../../layouts/Base.astro';
+import BrandMark from '../../../components/BrandMark.astro';
+import SoundGlyph from '../../../components/SoundGlyph.astro';
+import { getVisible, SHOW_DRAFTS } from '../../../lib/content';
+import { searchUrl } from '../../../lib/cite';
+
+/**
+ * The stepped reader (docs/ROADMAP.md, V1) — one verse per surface.
+ * Each surface blooms in three registers: Devanagari, then the
+ * transliteration, then our own plain rendering. Tap (right two-thirds)
+ * or → advances; tap left or ← steps back; the browser's back button
+ * zooms out to the river of time, as the design language demands.
+ * Exists only for texts that have verses.
+ */
+export async function getStaticPaths() {
+  const [texts, verses] = await Promise.all([getVisible('texts'), getVisible('verses')]);
+  const versed = new Set(verses.map((v) => v.data.text.id));
+  return texts.filter((t) => versed.has(t.id)).map((t) => ({ params: { text: t.id } }));
+}
+
+const { text: tid } = Astro.params;
+const text = (await getVisible('texts')).find((t) => t.id === tid)!;
+const verses = (await getVisible('verses'))
+  .filter((v) => v.data.text.id === tid)
+  .sort((a, b) => a.data.order - b.data.order);
+const sources = [...new Set(verses.flatMap((v) => v.data.sources))];
+const n = verses.length;
+---
+
+<Base title={`Brahmāṇḍa — ${text.data.name}, verse by verse`}>
+  <div id="sky-bg" aria-hidden="true"></div>
+  <canvas id="motes" aria-hidden="true"></canvas>
+
+  <header id="chrome-top">
+    <a class="pill" href="/philosophy">← the river of time</a>
+    <BrandMark href="/" label={text.data.name.toLowerCase()} />
+    <span class="chrome-spacer"></span>
+    <SoundGlyph />
+    {SHOW_DRAFTS && <a class="pill" href="/review">review drafts</a>}
+  </header>
+
+  <main id="reader" class:list={[{ many: n > 24 }]}>
+    <!-- the threshold -->
+    <section class="surface threshold">
+      <div class="held">
+        {text.data.sanskrit && <p class="dev-title bloom-1">{text.data.sanskrit}</p>}
+        <h1 class="bloom-1">{text.data.name}</h1>
+        <p class="tag bloom-2">
+          {text.data.category} · {text.data.period}
+          {SHOW_DRAFTS && text.data.status === 'draft' && <span class="badge-draft">draft</span>}
+        </p>
+        <p class="invite bloom-2">{text.data.coreIdea}</p>
+        <p class="begin-row bloom-3">
+          <button class="pill" id="begin">begin the reading →</button>
+        </p>
+        <p class="hint bloom-3">tap to go on · tap the left edge to return · {n} mantras</p>
+      </div>
+    </section>
+
+    {verses.map((v) => (
+      <section class:list={['surface', 'verse', { long: v.data.devanagari.length > 160 }]}>
+        <div class="held">
+          <p class="eyebrow bloom-1">mantra {v.data.order} · of {n}</p>
+          <p class="dev bloom-1" lang="sa">{v.data.devanagari}</p>
+          <p class="translit bloom-2" lang="sa-Latn">{v.data.transliteration}</p>
+          <p class="meaning bloom-3">{v.data.meaning}</p>
+          {v.data.note && <p class="note bloom-3">{v.data.note}</p>}
+        </div>
+      </section>
+    ))}
+
+    <!-- the silence after -->
+    <section class="surface closing">
+      <div class="held">
+        <p class="om bloom-1" aria-hidden="true">ॐ</p>
+        <p class="close-line bloom-2">{text.data.coreIdea}</p>
+        <p class="close-actions bloom-3">
+          <button class="pill" id="again">read it again ↺</button>
+          <a class="pill" href="/philosophy">← the river of time</a>
+        </p>
+        <p class="cite bloom-3">
+          sources: {sources.map((s, i) => (
+            <>
+              {i > 0 && ' · '}
+              <a class="src-link" href={searchUrl(s)} target="_blank" rel="noopener noreferrer">{s}</a>
+            </>
+          ))}
+        </p>
+      </div>
+    </section>
+
+    <noscript>
+      <style>
+        /* no JS: the reading falls open as a plain page, every register visible */
+        body { overflow: auto !important; }
+        #reader { position: static !important; }
+        #reader .surface { position: static; opacity: 1; visibility: visible; transform: none; display: block; padding: 4rem 0; }
+        #reader .bloom-1, #reader .bloom-2, #reader .bloom-3 { opacity: 1; transform: none; }
+        #progress { display: none; }
+      </style>
+    </noscript>
+
+    <footer id="progress" aria-hidden="true">
+      <div class="dots">{verses.map(() => <span class="dot"></span>)}</div>
+      <p class="count"><span id="pos">1</span> · {n}</p>
+    </footer>
+  </main>
+</Base>
+
+<style>
+  :global(body) { background: #07070d; overflow: hidden; }
+  #sky-bg {
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(1100px 700px at 50% 8%, #10141f 0%, transparent 60%),
+      radial-gradient(700px 500px at 85% 80%, #0d0f1c 0%, transparent 55%),
+      #07070d;
+  }
+  #motes { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+  #chrome-top { position: fixed; top: 1rem; left: 1rem; right: 1rem; display: flex; gap: 0.5rem; z-index: 20; flex-wrap: wrap; }
+  .chrome-spacer { flex: 1; }
+
+  #reader { position: fixed; inset: 0; z-index: 2; }
+
+  /* ---------- surfaces ---------- */
+  .surface {
+    position: absolute; inset: 0;
+    display: grid; place-items: center;
+    opacity: 0; visibility: hidden;
+    transform: translateY(26px);
+    transition:
+      opacity 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
+      transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
+      visibility 0s linear 0.6s;
+  }
+  .surface.active {
+    opacity: 1; visibility: visible; transform: none;
+    transition-delay: 0s;
+  }
+  .surface.exit-up { transform: translateY(-26px); }
+  .surface.enter-up { transform: translateY(-26px); }
+
+  .held {
+    width: min(92vw, 46rem);
+    max-height: calc(100dvh - 9.5rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    text-align: center;
+    padding: 0.5rem 0.2rem;
+    scrollbar-width: none;
+  }
+  .held::-webkit-scrollbar { display: none; }
+
+  /* the three registers bloom in, one after the other (≤ 800 ms of stagger) */
+  .bloom-1, .bloom-2, .bloom-3 {
+    opacity: 0; transform: translateY(14px);
+    transition: opacity 0.7s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .surface.active .bloom-1 { opacity: 1; transform: none; transition-delay: 0.12s; }
+  .surface.active .bloom-2 { opacity: 1; transform: none; transition-delay: 0.42s; }
+  .surface.active .bloom-3 { opacity: 1; transform: none; transition-delay: 0.72s; }
+
+  /* ---------- the threshold ---------- */
+  .dev-title { font-family: var(--serif); font-size: clamp(1.2rem, 2vw, 1.7rem); color: #aebbda; opacity: 0.85; }
+  .threshold h1 {
+    font-family: var(--serif); font-weight: 500;
+    font-size: clamp(2.5rem, 7vw, 4.6rem);
+    line-height: 1.02;
+    color: #e6ecf7;
+    margin: 0.3rem 0 0.9rem;
+  }
+  .tag {
+    font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.3em; text-transform: uppercase;
+    color: #b9c6de; display: flex; gap: 0.6rem; align-items: center; justify-content: center;
+  }
+  .invite {
+    font-family: var(--serif); font-style: italic;
+    font-size: clamp(1.15rem, 2.4vw, 1.55rem); line-height: 1.6;
+    color: #cfd9ec;
+    max-width: 34rem; margin: 1.4rem auto 0;
+  }
+  .begin-row { margin-top: 2rem; }
+  .hint { font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.18em; text-transform: uppercase; color: #6f7d99; margin-top: 1.1rem; animation: hint-breathe 3.2s ease-in-out infinite; }
+  @keyframes hint-breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+
+  /* ---------- a verse ---------- */
+  .eyebrow {
+    font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.24em; text-transform: uppercase;
+    color: #6f7d99; margin-bottom: 1.6rem;
+  }
+  .dev {
+    font-family: var(--serif);
+    font-size: clamp(1.45rem, 1.9vw + 1rem, 2.4rem);
+    line-height: 1.85;
+    color: #e6ecf7;
+    text-wrap: balance;
+  }
+  .surface.long .dev { font-size: clamp(1.12rem, 1.3vw + 0.85rem, 1.8rem); line-height: 1.9; }
+  .translit {
+    font-family: var(--serif); font-style: italic;
+    font-size: 1.02rem; line-height: 1.85;
+    color: #9fb0d0;
+    max-width: 38rem; margin: 1.6rem auto 0;
+  }
+  .meaning {
+    font-size: 1.05rem; line-height: 1.8;
+    color: #c9d1e2;
+    max-width: 36rem; margin: 1.7rem auto 0;
+  }
+  .note { font-size: 0.85rem; line-height: 1.7; color: #7e8dab; max-width: 34rem; margin: 1rem auto 0; }
+  .note::before { content: '✦ '; color: #5f85c9; font-size: 0.7em; }
+
+  /* ---------- the silence after ---------- */
+  .om {
+    font-family: var(--serif);
+    font-size: clamp(4.5rem, 13vw, 7.5rem);
+    line-height: 1;
+    color: #c9b98f;
+    animation: om-breathe 7s ease-in-out infinite;
+  }
+  @keyframes om-breathe { 0%, 100% { transform: scale(1); opacity: 0.85; } 50% { transform: scale(1.045); opacity: 1; } }
+  .close-line {
+    font-family: var(--serif); font-style: italic;
+    font-size: clamp(1.15rem, 2.4vw, 1.5rem); line-height: 1.6;
+    color: #cfd9ec; max-width: 34rem; margin: 1.8rem auto 0;
+  }
+  .close-actions { display: flex; gap: 0.6rem; justify-content: center; flex-wrap: wrap; margin-top: 2.2rem; }
+  .cite { font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.05em; color: #56637f; line-height: 1.8; max-width: 38rem; margin: 2.4rem auto 0; }
+
+  /* ---------- progress ---------- */
+  #progress {
+    position: fixed; left: 0; right: 0; bottom: 1.1rem;
+    display: grid; justify-items: center; gap: 0.5rem;
+    z-index: 10; pointer-events: none;
+    opacity: 0; transition: opacity 0.5s;
+  }
+  #reader.reading #progress { opacity: 1; }
+  .dots { display: flex; gap: 0.45rem; }
+  #reader.many .dots { display: none; }
+  .dot {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: #2a3350;
+    transition: background 0.4s, transform 0.4s;
+  }
+  .dot.lit { background: #c9b98f; transform: scale(1.35); }
+  .dot.passed { background: #58618a; }
+  .count { font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.22em; color: #6f7d99; }
+
+  /* reduced motion: cuts and a 200 ms fade, blooms arrive together, loops stop */
+  @media (prefers-reduced-motion: reduce) {
+    .surface { transform: none; transition: opacity 0.2s linear, visibility 0s linear 0.2s; }
+    .surface.exit-up, .surface.enter-up { transform: none; }
+    .bloom-1, .bloom-2, .bloom-3 { transform: none; transition: opacity 0.2s linear; }
+    .surface.active .bloom-1, .surface.active .bloom-2, .surface.active .bloom-3 { transition-delay: 0s; }
+    .hint, .om { animation: none; }
+  }
+
+</style>
+
+<script>
+  import { initSound, chime, omSwell } from '../../../scripts/sound';
+  import { initMotes } from '../../../scripts/motes';
+
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  initSound(document.querySelector('[data-sound-toggle]')!, 'darshana');
+  initMotes(document.getElementById('motes') as HTMLCanvasElement, { color: '143,176,232', count: 70 });
+
+  const reader = document.getElementById('reader')!;
+  const surfaces = [...reader.querySelectorAll<HTMLElement>('.surface')];
+  const dots = [...reader.querySelectorAll<HTMLElement>('.dot')];
+  const pos = document.getElementById('pos')!;
+  const last = surfaces.length - 1; // 0 = threshold, 1..n = verses, last = closing
+  let current = 0;
+  let settled = false; // guards double-advance while a glide is running
+
+  function paint(idx: number) {
+    reader.classList.toggle('reading', idx >= 1 && idx < last);
+    if (idx >= 1 && idx < last) pos.textContent = String(idx);
+    dots.forEach((d, i) => {
+      d.classList.toggle('lit', i === idx - 1);
+      d.classList.toggle('passed', i < idx - 1);
+    });
+  }
+
+  function show(idx: number, dir: 1 | -1, quiet = false) {
+    if (idx < 0 || idx > last || idx === current) return;
+    const out = surfaces[current];
+    const inn = surfaces[idx];
+    out.classList.remove('active');
+    out.classList.toggle('exit-up', dir === 1);
+    inn.classList.toggle('enter-up', dir === -1);
+    void inn.offsetHeight; // settle the start position before gliding
+    inn.classList.add('active');
+    inn.classList.remove('enter-up');
+    inn.querySelector('.held')?.scrollTo({ top: 0 });
+    current = idx;
+    paint(idx);
+    history.replaceState(null, '', idx === 0 ? location.pathname : `#m${idx}`);
+    if (!quiet) {
+      if (idx === last) omSwell();
+      else if (idx >= 1 && dir === 1) chime(idx - 1);
+    }
+    settled = false;
+    setTimeout(() => (settled = true), reduced ? 180 : 380);
+  }
+
+  const go = (dir: 1 | -1) => settled && show(current + dir, dir);
+
+  /* tap: right two-thirds goes on, left edge steps back — links and pills stay links */
+  let downX = 0, downY = 0;
+  reader.addEventListener('pointerdown', (e) => { downX = e.clientX; downY = e.clientY; });
+  reader.addEventListener('pointerup', (e) => {
+    if ((e.target as HTMLElement).closest('a, button')) return;
+    if (Math.hypot(e.clientX - downX, e.clientY - downY) > 14) return; // it was a scroll
+    go(e.clientX / innerWidth < 0.3 ? -1 : 1);
+  });
+
+  document.getElementById('begin')?.addEventListener('click', (e) => {
+    (e.currentTarget as HTMLElement).blur();
+    show(1, 1);
+  });
+  document.getElementById('again')?.addEventListener('click', (e) => {
+    (e.currentTarget as HTMLElement).blur();
+    show(1, -1);
+  });
+
+  addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      go(1);
+    } else if (e.key === ' ' || e.key === 'Enter') {
+      if ((e.target as HTMLElement).closest('a, button')) return; // let a focused pill be a pill
+      e.preventDefault();
+      go(1);
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      go(-1);
+    } else if (e.key === 'Escape') {
+      location.href = '/philosophy';
+    }
+  });
+
+  /* arrive: restore a mid-reading refresh from the hash, else open the threshold */
+  const m = location.hash.match(/^#m(\d+)$/);
+  const start = m ? Math.min(Number(m[1]), last) : 0;
+  surfaces[start].classList.add('active');
+  current = start;
+  paint(start);
+  settled = true;
+</script>

@@ -35,9 +35,39 @@ export async function getVisible<C extends CollectionKey>(
   return entries.filter((e) => isVisible(e as unknown as Statused));
 }
 
+export type KinRelation = 'consort' | 'parent' | 'child' | 'sibling';
+export type KinEdge = { a: string; b: string; relation: KinRelation; note?: string };
+
+const INVERSE: Record<KinRelation, KinRelation> = {
+  consort: 'consort',
+  parent: 'child',
+  child: 'parent',
+  sibling: 'sibling',
+};
+
+/**
+ * Kin edges across all deities, deduplicated and symmetric. Frontmatter
+ * authors each edge once (either direction); this derives the rest.
+ * Edge `{a, b, relation}` reads: b is a's <relation>.
+ */
+export async function getKinGraph(): Promise<KinEdge[]> {
+  const deities = await getVisible('deities');
+  const seen = new Set<string>();
+  const out: KinEdge[] = [];
+  for (const d of deities) {
+    for (const k of d.data.kin ?? []) {
+      const key = [d.id, k.deity.id].sort().join('~') + '~' + [k.relation, INVERSE[k.relation]].sort().join('~');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ a: d.id, b: k.deity.id, relation: k.relation, note: k.note });
+    }
+  }
+  return out;
+}
+
 /** All drafts across publishable collections — powers the /review page. */
 export async function getAllDrafts() {
-  const keys = ['deities', 'forms', 'stories', 'temples', 'images', 'texts', 'schools', 'philosophers', 'lokas'] as const;
+  const keys = ['deities', 'forms', 'stories', 'temples', 'images', 'texts', 'verses', 'schools', 'philosophers', 'lokas', 'mantras'] as const;
   const out: { collection: string; entry: CollectionEntry<(typeof keys)[number]> }[] = [];
   for (const key of keys) {
     const entries = await getCollection(key);

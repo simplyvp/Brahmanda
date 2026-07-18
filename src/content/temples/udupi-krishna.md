@@ -3,6 +3,8 @@ name: Udupi Sri Krishna Matha
 form: krishna
 place: Udupi
 state: Karnataka
+lat: 13.3407
+lng: 74.7421
 sources:
   - Paryaya system records of the Udupi Ashta Mathas (Madhva tradition)
 status: draft

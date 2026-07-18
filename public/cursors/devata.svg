@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 26 26">
+  <!-- devata realm cursor: a small flame — the lamp carried through the worlds -->
+  <path d="M13 2 C15.5 7 19 9.5 19 14 a6 6 0 0 1 -12 0 C7 9.5 10.5 7 13 2 Z" fill="#e8b45c" fill-opacity="0.92" stroke="#2b2013" stroke-width="1.2"/>
+  <circle cx="13" cy="14.5" r="2.2" fill="#fff3d6"/>
+</svg>

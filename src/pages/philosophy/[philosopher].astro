@@ -1,0 +1,455 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import BrandMark from '../../components/BrandMark.astro';
+import MayaImage from '../../components/MayaImage.astro';
+import { getVisible, SHOW_DRAFTS } from '../../lib/content';
+import { searchUrl } from '../../lib/cite';
+import SoundGlyph from '../../components/SoundGlyph.astro';
+
+export async function getStaticPaths() {
+  const philosophers = await getVisible('philosophers');
+  return philosophers.map((p) => ({ params: { philosopher: p.id } }));
+}
+
+const { philosopher: pid } = Astro.params;
+const philosophers = await getVisible('philosophers');
+const schools = await getVisible('schools');
+const images = await getVisible('images');
+
+const thinker = philosophers.find((p) => p.id === pid)!;
+const school = thinker.data.school ? schools.find((s) => s.id === thinker.data.school!.id) : undefined;
+const schoolName = new Map(schools.map((s) => [s.id, s.data.name]));
+
+const portrait = images.find(
+  (i) => i.data.target.collection === 'philosophers' && i.data.target.id === thinker.id,
+)?.data;
+
+/* the doctrine in one line — the thinker's own claim, else the school's, labeled honestly */
+const claim = thinker.data.coreClaim ?? school?.data.coreIdea;
+const claimIsSchools = !thinker.data.coreClaim && !!school;
+
+/* works split: verse/excerpt works get the "in their own words" treatment */
+const works = thinker.data.works ?? [];
+const excerptWorks = works.filter((w) => w.excerpt);
+const plainWorks = works.filter((w) => !w.excerpt);
+
+/*
+ * "In dialogue" — the site refuses to flatten conflicting traditions on the
+ * Devata side; the same rule one level down. For a Vedanta subschool thinker,
+ * show the sibling readings of the same sutras, none preferred.
+ */
+const dialogue =
+  school?.data.category === 'vedanta-subschool'
+    ? schools
+        .filter((s) => s.data.category === 'vedanta-subschool')
+        .map((s) => ({
+          school: s,
+          thinkers: philosophers.filter((p) => p.data.school?.id === s.id),
+          own: s.id === school.id,
+        }))
+    : [];
+
+const Body = (await render(thinker)).Content;
+---
+
+<Base title={`Brahmāṇḍa — ${thinker.data.name}`}>
+  <div id="sky-bg" aria-hidden="true"></div>
+  <canvas id="motes" aria-hidden="true"></canvas>
+
+  <header id="chrome-top">
+    <a class="pill" href="/philosophy">← the ways of seeing</a>
+    <BrandMark href="/" label={thinker.data.name.toLowerCase()} />
+    <span class="chrome-spacer"></span>
+    <a class="pill" href="/religion">devata →</a>
+    <SoundGlyph />
+    {SHOW_DRAFTS && <a class="pill" href="/review">review drafts</a>}
+  </header>
+
+  <main id="thinker-page">
+    <section class="hero">
+      {portrait && <MayaImage class="hero-img" src={portrait.src} alt={thinker.data.name} eager />}
+      <div class="hero-scrim" aria-hidden="true"></div>
+      <div class="hero-copy">
+        {thinker.data.sanskrit && <p class="dev">{thinker.data.sanskrit}</p>}
+        <h1>{thinker.data.name}</h1>
+        <p class="tag">
+          {thinker.data.epithet ?? 'thinker'}
+          {SHOW_DRAFTS && thinker.data.status === 'draft' && <span class="badge-draft">draft</span>}
+        </p>
+        <p class="meta-line">
+          {school && <a class="pill" href="/philosophy">✦ {school.data.name}</a>}
+          <span class="period">{thinker.data.period}</span>
+        </p>
+      </div>
+      {portrait && (
+        <p class="hero-credit">
+          {portrait.attribution} · {portrait.license} ·{' '}
+          <a class="src-link" href={portrait.source} target="_blank" rel="noopener noreferrer">source ↗</a>
+        </p>
+      )}
+      <p class="scroll-cue" aria-hidden="true">↓</p>
+    </section>
+
+    {claim && (
+      <section class="claim">
+        <p class="eyebrow reveal">{claimIsSchools ? `the claim · as ${school!.data.name} states it` : 'the claim · in one line'}</p>
+        <p class="claim-line reveal">{claim}</p>
+      </section>
+    )}
+
+    <section class="essence">
+      <div class="prose reveal"><Body /></div>
+    </section>
+
+    {thinker.data.contributions.length > 0 && (
+      <section class="contrib-band">
+        <header class="section-head reveal">
+          <p class="eyebrow">what they left</p>
+          <h2>Contributions</h2>
+        </header>
+        <ul class="contrib reveal">
+          {thinker.data.contributions.map((c) => <li>{c}</li>)}
+        </ul>
+      </section>
+    )}
+
+    {excerptWorks.length > 0 && (
+      <section class="own-words">
+        <header class="section-head reveal">
+          <p class="eyebrow">in their own words</p>
+          <h2>The Works, Speaking</h2>
+        </header>
+        <div class="work-cards">
+          {excerptWorks.map((w) => (
+            <article class="work-card reveal">
+              <h3>{w.title}</h3>
+              {w.note && <p class="work-note">{w.note}</p>}
+              <blockquote>
+                {w.excerpt}
+                {w.excerptSource && (
+                  <cite>— <a class="src-link" href={searchUrl(w.excerptSource)} target="_blank" rel="noopener noreferrer">{w.excerptSource}</a></cite>
+                )}
+              </blockquote>
+            </article>
+          ))}
+        </div>
+      </section>
+    )}
+
+    {plainWorks.length > 0 && (
+      <section class="works-list">
+        <header class="section-head reveal">
+          <p class="eyebrow">granthā · {excerptWorks.length > 0 ? 'also' : 'the works'}</p>
+        </header>
+        <ul class="reveal">
+          {plainWorks.map((w) => (
+            <li>
+              <b>{w.title}</b>
+              {w.note && <span> — {w.note}</span>}
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    {(thinker.data.quotes ?? []).length > 0 && (
+      <section class="quotes">
+        {thinker.data.quotes!.map((q) => (
+          <blockquote class="pull reveal">
+            “{q.text}”
+            <cite>— <a class="src-link" href={searchUrl(q.source)} target="_blank" rel="noopener noreferrer">{q.source}</a></cite>
+          </blockquote>
+        ))}
+      </section>
+    )}
+
+    {dialogue.length > 1 && (
+      <section class="dialogue">
+        <header class="section-head reveal">
+          <p class="eyebrow">vāda · in dialogue</p>
+          <h2>The Same Sutras, Read {dialogue.length === 3 ? 'Three Ways' : 'More Than One Way'}</h2>
+          <p class="section-sub">each school reads the Brahma Sutras as settled truth — and they cannot all be right the same way. Shown side by side, none preferred.</p>
+        </header>
+        <div class="dialogue-cards">
+          {dialogue.map((d) => (
+            <article class:list={['d-card', 'reveal', { own: d.own }]}>
+              <p class="eyebrow">{d.own ? 'this reading' : 'a rival reading'}</p>
+              <h3>{d.school.data.name}</h3>
+              <p class="d-core">{d.school.data.coreIdea}</p>
+              <p class="d-thinkers">
+                {d.thinkers.map((t, i) => (
+                  <>
+                    {i > 0 && ' · '}
+                    {t.id === thinker.id ? <b>{t.data.name}</b> : <a href={`/philosophy/${t.id}`}>{t.data.name}</a>}
+                  </>
+                ))}
+              </p>
+            </article>
+          ))}
+        </div>
+      </section>
+    )}
+
+    {(thinker.data.places ?? []).length > 0 && (
+      <section class="places">
+        <header class="section-head reveal">
+          <p class="eyebrow">sthāna · where they walked</p>
+          <h2>Places</h2>
+        </header>
+        <div class="place-cards">
+          {thinker.data.places!.map((p) => (
+            <article class="place-card reveal">
+              <h3>{p.name}</h3>
+              <p>{p.note}</p>
+              <a class="pill" href={`https://www.google.com/maps?layer=c&cbll=${p.lat},${p.lng}`} target="_blank" rel="noopener noreferrer">view the approach ↗</a>
+            </article>
+          ))}
+        </div>
+      </section>
+    )}
+
+    <section class="sources reveal">
+      <p class="cite">
+        sources: {thinker.data.sources.map((s, i) => (
+          <>
+            {i > 0 && ' · '}
+            <a class="src-link" href={searchUrl(s)} target="_blank" rel="noopener noreferrer">{s}</a>
+          </>
+        ))}
+      </p>
+    </section>
+
+    <footer class="thinker-end">
+      <a class="pill" href="/philosophy">← return to the river of time</a>
+      {school && <span class="pill school-chip">✦ {school.data.name} · {schoolName.get(school.id)}</span>}
+    </footer>
+  </main>
+</Base>
+
+<style>
+  :global(body) { background: #07070d; }
+  #sky-bg {
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(1100px 700px at 50% 8%, #10141f 0%, transparent 60%),
+      radial-gradient(700px 500px at 85% 80%, #0d0f1c 0%, transparent 55%),
+      #07070d;
+  }
+  #motes { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+  #chrome-top { position: fixed; top: 1rem; left: 1rem; right: 1rem; display: flex; gap: 0.5rem; z-index: 20; flex-wrap: wrap; }
+  .chrome-spacer { flex: 1; }
+  .wordmark em { color: #8fb0e8; font-style: normal; margin-left: 0.4rem; text-transform: none; letter-spacing: 0.08em; }
+
+  #thinker-page { position: relative; z-index: 2; }
+
+  /* hero */
+  .hero { min-height: 92vh; position: relative; display: grid; place-items: end start; overflow: hidden; }
+  .hero :global(.hero-img) { position: absolute; inset: 0; }
+  .hero :global(.hero-img img) { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; filter: saturate(0.82); }
+  .hero-scrim {
+    position: absolute; inset: 0;
+    background: linear-gradient(to top, rgba(7, 7, 13, 0.97) 0%, rgba(7, 7, 13, 0.55) 36%, rgba(7, 7, 13, 0.2) 62%, rgba(7, 7, 13, 0.45) 100%);
+  }
+  .hero-copy { position: relative; padding: 0 clamp(1.5rem, 6vw, 5rem) 11vh; max-width: 48rem; }
+  .dev { font-family: var(--serif); font-size: clamp(1.2rem, 2vw, 1.7rem); color: #aebbda; opacity: 0.85; }
+  .hero h1 {
+    font-family: var(--serif); font-weight: 500;
+    font-size: clamp(3rem, 8.5vw, 6.4rem);
+    line-height: 0.97;
+    color: #e6ecf7;
+    margin: 0.2rem 0 0.7rem;
+    text-shadow: 0 2px 40px rgba(0, 0, 0, 0.65);
+  }
+  /* staggered word reveal — each word rises out of its own line (k95-flavored, quiet) */
+  .hero h1 :global(.w) { display: inline-block; overflow: hidden; vertical-align: bottom; }
+  .hero h1 :global(.w > span) {
+    display: inline-block;
+    transform: translateY(112%);
+    animation: word-rise 0.95s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+    animation-delay: var(--d, 0ms);
+  }
+  @keyframes word-rise { to { transform: none; } }
+  .hero .dev, .hero .tag, .hero .meta-line { animation: fade-up 1s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+  .hero .tag { animation-delay: 0.45s; }
+  .hero .meta-line { animation-delay: 0.6s; }
+  @keyframes fade-up { from { opacity: 0; transform: translateY(14px); } }
+  .hero :global(.hero-img) { transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  @media (prefers-reduced-motion: reduce) {
+    .hero h1 :global(.w > span) { transform: none; animation: none; }
+    .hero .dev, .hero .tag, .hero .meta-line { animation: none; }
+  }
+  .tag { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.3em; text-transform: uppercase; color: #b9c6de; display: flex; gap: 0.6rem; align-items: center; margin-bottom: 1rem; }
+  .meta-line { display: flex; gap: 0.7rem; align-items: center; flex-wrap: wrap; }
+  .period { font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.1em; color: #7e8dab; }
+  .hero-credit { position: absolute; right: 1.2rem; bottom: 1.1rem; font-family: var(--mono); font-size: 0.58rem; letter-spacing: 0.05em; color: #5f6b85; }
+  .hero-credit a { color: #8b98b3; }
+  .scroll-cue { position: absolute; bottom: 1.2rem; left: 50%; transform: translateX(-50%); color: #6f7d99; animation: bob 2.2s ease-in-out infinite; }
+  @keyframes bob { 0%, 100% { transform: translate(-50%, 0); opacity: 0.5; } 50% { transform: translate(-50%, 8px); opacity: 1; } }
+
+  /* the claim */
+  .claim { padding: 12vh 1.5rem 2vh; max-width: 44rem; margin: 0 auto; text-align: center; }
+  .claim-line {
+    font-family: var(--serif); font-style: italic;
+    font-size: clamp(1.4rem, 3vw, 2rem);
+    line-height: 1.5;
+    color: #cfd9ec;
+    margin-top: 1rem;
+  }
+
+  .essence { padding: 8vh 1.5rem; }
+  .essence .prose { max-width: 42rem; margin: 0 auto; }
+  .prose :global(p) { line-height: 1.8; margin: 0 0 1.1rem; color: #c3cbdc; font-size: 1.05rem; }
+  .prose :global(em) { color: #dfe7f5; }
+
+  .section-head { text-align: center; max-width: 42rem; margin: 0 auto 2.2rem; }
+  .section-head h2 { font-family: var(--serif); font-weight: 500; font-size: clamp(1.9rem, 4.4vw, 3rem); color: #dfe7f5; margin-top: 0.5rem; }
+  .section-sub { color: #8b98b3; font-size: 0.85rem; margin-top: 0.6rem; line-height: 1.6; }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 0.62rem; letter-spacing: 0.24em; text-transform: uppercase;
+    color: #6f7d99;
+    display: flex; justify-content: center; gap: 0.5rem;
+  }
+
+  /* contributions */
+  .contrib-band { padding: 5vh 1.5rem; }
+  .contrib { max-width: 38rem; margin: 0 auto; padding: 0; list-style: none; display: grid; gap: 0.55rem; }
+  .contrib li { font-size: 0.94rem; color: #b3bfd6; line-height: 1.6; padding-left: 1.1rem; position: relative; }
+  .contrib li::before { content: '✦'; position: absolute; left: 0; top: 0.15em; font-size: 0.6rem; color: #5f85c9; }
+
+  /* in their own words */
+  .own-words { padding: 8vh clamp(1.5rem, 6vw, 5rem); max-width: 72rem; margin: 0 auto; }
+  .work-cards { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+  @media (min-width: 900px) { .work-cards { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); } }
+  /* the manuscript cards — pahari parchment warmth (DESIGN-INSPIRATION §2):
+     a light, aged-paper island in the dark page; their words on their paper */
+  .work-card {
+    position: relative;
+    border: 1px solid #b3a075;
+    border-radius: 14px;
+    background:
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/><feColorMatrix values='0 0 0 0 0.42 0 0 0 0 0.35 0 0 0 0 0.2 0 0 0 0.06 0'/></filter><rect width='140' height='140' filter='url(%23n)'/></svg>"),
+      radial-gradient(120% 90% at 18% 0%, #f4ecd7 0%, #ecdfc0 55%, #e2d2ab 100%);
+    color: #3a3423;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5), inset 0 0 54px rgba(146, 116, 60, 0.18);
+    padding: 1.4rem 1.5rem;
+    transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.45s;
+  }
+  .work-card:hover { transform: translateY(-5px) rotate(-0.3deg); box-shadow: 0 26px 60px rgba(0, 0, 0, 0.55), inset 0 0 54px rgba(146, 116, 60, 0.18); }
+  .work-card h3 { font-family: var(--serif); font-weight: 500; font-size: 1.35rem; color: #24301f; margin-bottom: 0.3rem; }
+  .work-note { font-size: 0.8rem; color: #6a5c3c; line-height: 1.55; margin-bottom: 0.75rem; }
+  .work-card blockquote {
+    font-family: var(--serif); font-style: italic;
+    font-size: 1.08rem; line-height: 1.7;
+    color: #2c3a2e;
+    border-left: 2px solid #a8945e;
+    padding: 0.2rem 0 0.2rem 0.9rem;
+    white-space: pre-line;
+  }
+  .work-card cite { display: block; font-family: var(--mono); font-style: normal; font-size: 0.6rem; color: #7a6a45; margin-top: 0.6rem; }
+  .work-card cite a { color: #7a6a45; }
+
+  .works-list { padding: 2vh 1.5rem 4vh; }
+  .works-list ul { max-width: 38rem; margin: 0 auto; list-style: none; padding: 0; display: grid; gap: 0.45rem; }
+  .works-list li { font-size: 0.88rem; color: #a9b6cf; line-height: 1.55; }
+  .works-list b { color: #cfd9ec; font-weight: 500; }
+
+  /* pull quotes */
+  .quotes { padding: 6vh 1.5rem; max-width: 42rem; margin: 0 auto; display: grid; gap: 2rem; }
+  .pull {
+    font-family: var(--serif); font-style: italic;
+    font-size: clamp(1.2rem, 2.6vw, 1.6rem);
+    line-height: 1.6;
+    color: #dfe7f5;
+    text-align: center;
+    margin: 0;
+  }
+  .pull cite { display: block; font-family: var(--mono); font-style: normal; font-size: 0.6rem; letter-spacing: 0.08em; color: #61708f; margin-top: 0.7rem; }
+
+  /* dialogue */
+  .dialogue { padding: 8vh clamp(1.5rem, 6vw, 5rem); max-width: 76rem; margin: 0 auto; }
+  .dialogue-cards { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+  @media (min-width: 900px) { .dialogue-cards { grid-template-columns: repeat(3, 1fr); } }
+  .d-card { border: 1px solid #1d2334; border-radius: 16px; background: rgba(9, 12, 22, 0.55); padding: 1.2rem 1.3rem; }
+  .d-card.own { border-color: #38507e; box-shadow: 0 0 40px rgba(90, 130, 220, 0.08) inset; }
+  .d-card .eyebrow { justify-content: flex-start; }
+  .d-card h3 { font-family: var(--serif); font-weight: 500; font-size: 1.35rem; color: #dfe7f5; margin: 0.4rem 0 0.5rem; }
+  .d-core { font-family: var(--serif); font-style: italic; font-size: 0.98rem; color: #b9c6de; line-height: 1.6; margin-bottom: 0.8rem; }
+  .d-thinkers { font-size: 0.8rem; color: #8b98b3; }
+  .d-thinkers a { color: #9fb8e8; text-decoration: none; }
+  .d-thinkers a:hover { text-decoration: underline; text-underline-offset: 2px; }
+  .d-thinkers b { color: #dfe7f5; font-weight: 500; }
+
+  /* places */
+  .places { padding: 6vh clamp(1.5rem, 6vw, 5rem); max-width: 72rem; margin: 0 auto; }
+  .place-cards { display: grid; gap: 0.9rem; grid-template-columns: 1fr; }
+  @media (min-width: 900px) { .place-cards { grid-template-columns: 1fr 1fr; } }
+  .place-card { border: 1px solid #1d2334; border-radius: 14px; background: rgba(9, 12, 22, 0.55); padding: 1.1rem 1.2rem; }
+  .place-card h3 { font-family: var(--serif); font-weight: 500; font-size: 1.2rem; color: #dfe7f5; margin-bottom: 0.4rem; }
+  .place-card p { font-size: 0.85rem; color: #a9b6cf; line-height: 1.6; margin-bottom: 0.8rem; }
+
+  .sources { max-width: 42rem; margin: 0 auto; padding: 4vh 1.5rem; text-align: center; }
+  .cite { font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.05em; color: #56637f; line-height: 1.7; }
+
+  .thinker-end { display: flex; gap: 0.6rem; justify-content: center; padding: 4vh 1.5rem 12vh; flex-wrap: wrap; }
+  .school-chip { cursor: default; }
+
+  .reveal { opacity: 0; transform: translateY(26px); transition: opacity 0.9s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .reveal.in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } }
+</style>
+
+<script>
+  import { initSound, chime } from '../../scripts/sound';
+  import { initMotes } from '../../scripts/motes';
+
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const io = new IntersectionObserver(
+    (es) => es.forEach((e) => e.isIntersecting && e.target.classList.add('in')),
+    { threshold: 0.15 },
+  );
+  document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+
+  initSound(document.querySelector('[data-sound-toggle]')!, 'darshana');
+  addEventListener('pointerdown', () => setTimeout(() => chime(), 300), { once: true });
+
+  /* star-dust drifting behind the page */
+  initMotes(document.getElementById('motes') as HTMLCanvasElement, {
+    color: '143,176,232',
+    count: 70,
+  });
+
+  /* the name rises word by word */
+  const h1 = document.querySelector<HTMLElement>('.hero h1');
+  if (h1 && !reduced) {
+    const words = (h1.textContent ?? '').trim().split(/\s+/);
+    h1.textContent = '';
+    words.forEach((word, i) => {
+      const outer = document.createElement('span');
+      outer.className = 'w';
+      const inner = document.createElement('span');
+      inner.textContent = word;
+      inner.style.setProperty('--d', `${120 + i * 110}ms`);
+      outer.appendChild(inner);
+      h1.appendChild(outer);
+      if (i < words.length - 1) h1.append(' ');
+    });
+  }
+
+  /* the portrait breathes with the pointer */
+  const heroWrap = document.querySelector<HTMLElement>('.hero .hero-img');
+  if (heroWrap && !reduced && matchMedia('(pointer: fine)').matches) {
+    const hero = document.querySelector<HTMLElement>('.hero')!;
+    hero.addEventListener('pointermove', (e) => {
+      const r = hero.getBoundingClientRect();
+      const px = (e.clientX - r.left) / r.width - 0.5;
+      const py = (e.clientY - r.top) / r.height - 0.5;
+      heroWrap.style.transform = `translate(${px * -14}px, ${py * -10}px) scale(1.045)`;
+    });
+    hero.addEventListener('pointerleave', () => {
+      heroWrap.style.transform = '';
+    });
+  }
+</script>

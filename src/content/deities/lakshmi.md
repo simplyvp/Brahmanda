@@ -2,10 +2,15 @@
 name: Lakshmi
 sanskrit: लक्ष्मी
 epithet: Goddess of Fortune
+line: Fortune that follows wherever care is given
 tier: 2
 glyph: /glyphs/lakshmi.svg
 loka: vaikuntha
 lokaNote: With Vishnu in Vaikuntha — and, tradition adds, wherever she is rightly honoured.
+vahana:
+  name: Uluka
+  sanskrit: उलूक
+  represents: The owl, sharp-eyed in darkness — vigilance over what wealth brings, and a warning against being blinded by it.
 status: draft
 ---
 

@@ -212,20 +212,26 @@ export function omSwell() {
 export function initSound(toggle: HTMLElement, m: Mode = 'neutral') {
   mode = m;
   enabled = localStorage.getItem(KEY) === 'on';
-  const label = () => (toggle.textContent = enabled ? 'sound · on' : 'sound · off');
-  label();
+
+  // The toggle is a SoundGlyph icon; its data-state drives the visual:
+  //   off — still · on — rippling · armed — on last visit, waiting for the
+  //   first gesture browsers require before audio may start.
+  const running = () => !!ctx && ctx.state === 'running' && !!droneNodes;
+  const setState = (s: 'off' | 'on' | 'armed') => toggle.setAttribute('data-state', s);
+  const reflect = () => setState(enabled ? (running() ? 'on' : 'armed') : 'off');
+  reflect();
 
   toggle.addEventListener('click', () => {
     enabled = !enabled;
     localStorage.setItem(KEY, enabled ? 'on' : 'off');
-    label();
-    if (enabled) { ensureCtx(); startDrone(); chime(2); }
-    else stopDrone();
+    if (enabled) { ensureCtx(); startDrone(); chime(2); setState('on'); }
+    else { stopDrone(); setState('off'); }
   });
 
-  // if sound was on last visit, begin on the first user gesture
+  // if sound was on last visit, begin on the first user gesture anywhere —
+  // the icon pulses in its "armed" state until that touch lands
   if (enabled) {
-    const kick = () => { ensureCtx(); startDrone(); removeEventListener('pointerdown', kick); };
+    const kick = () => { ensureCtx(); startDrone(); setState('on'); };
     addEventListener('pointerdown', kick, { once: true });
   }
 }

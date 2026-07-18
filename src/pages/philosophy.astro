@@ -4,11 +4,15 @@ import Base from '../layouts/Base.astro';
 import BrandMark from '../components/BrandMark.astro';
 import { getVisible, SHOW_DRAFTS } from '../lib/content';
 import { searchUrl } from '../lib/cite';
+import SoundGlyph from '../components/SoundGlyph.astro';
 
 const texts = await getVisible('texts');
 const schools = await getVisible('schools');
 const philosophers = await getVisible('philosophers');
 const images = await getVisible('images');
+
+/* texts with ingested verses open in the stepped reader (docs/ROADMAP.md, V1) */
+const versedTexts = new Set((await getVisible('verses')).map((v) => v.data.text.id));
 
 const schoolName = new Map(schools.map((s) => [s.id, s.data.name]));
 const imageFor = new Map<string, (typeof images)[number]['data']>();
@@ -99,7 +103,7 @@ const hasContent = events.length > 0 || schools.length > 0;
     <BrandMark href="/" label="the ways of seeing" />
     <span class="chrome-spacer"></span>
     <a class="pill" href="/religion">devata →</a>
-    <button class="pill" data-sound-toggle>sound · off</button>
+    <SoundGlyph />
     {SHOW_DRAFTS && <a class="pill" href="/review">review drafts</a>}
   </header>
 
@@ -251,14 +255,20 @@ const hasContent = events.length > 0 || schools.length > 0;
             {ev.kind === 'philosopher' && d.contributions?.length > 0 && (
               <ul class="contrib">{d.contributions.map((c: string) => <li>{c}</li>)}</ul>
             )}
-            {ev.kind === 'philosopher' && d.works?.length > 0 && <p class="cite">works: {d.works.join(' · ')}</p>}
-            {d.quote && (
+            {ev.kind === 'philosopher' && d.works?.length > 0 && (
+              <p class="cite">works: {d.works.map((w: { title: string }) => w.title).join(' · ')}</p>
+            )}
+            {d.quotes?.[0] && (
               <blockquote>
-                “{d.quote}”
-                {d.quoteSource && (
-                  <cite>— <a class="src-link" href={searchUrl(d.quoteSource)} target="_blank" rel="noopener noreferrer">{d.quoteSource}</a></cite>
-                )}
+                “{d.quotes[0].text}”
+                <cite>— <a class="src-link" href={searchUrl(d.quotes[0].source)} target="_blank" rel="noopener noreferrer">{d.quotes[0].source}</a></cite>
               </blockquote>
+            )}
+            {ev.kind === 'philosopher' && (
+              <p class="sheet-more"><a class="pill" href={`/philosophy/${ev.entry.id}`}>sit with {d.name} →</a></p>
+            )}
+            {ev.kind === 'text' && versedTexts.has(ev.entry.id) && (
+              <p class="sheet-more"><a class="pill" href={`/philosophy/read/${ev.entry.id}`}>read it, verse by verse →</a></p>
             )}
             <p class="cite">
               sources: {d.sources.map((s: string, i: number) => (
@@ -460,6 +470,7 @@ const hasContent = events.length > 0 || schools.length > 0;
   .contrib li::before { content: '·'; position: absolute; left: 0.2rem; color: #5f85c9; }
   blockquote { font-family: var(--serif); font-style: italic; font-size: 1.05rem; line-height: 1.6; color: #cfd9ec; border-left: 2px solid #31446e; margin: 0.9rem 0; padding: 0.2rem 0 0.2rem 0.9rem; }
   blockquote cite { display: block; font-family: var(--mono); font-style: normal; font-size: 0.6rem; color: #61708f; margin-top: 0.4rem; }
+  .sheet-more { margin: 1rem 0 0.8rem; }
   .cite { font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.05em; color: #56637f; line-height: 1.7; }
 
   .pending {

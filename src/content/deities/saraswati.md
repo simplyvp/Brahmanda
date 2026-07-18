@@ -2,10 +2,15 @@
 name: Saraswati
 sanskrit: सरस्वती
 epithet: Goddess of Learning
+line: The river that became music and learning
 tier: 2
 glyph: /glyphs/saraswati.svg
 loka: satyaloka
 lokaNote: With Brahma in Satyaloka — though she is invoked wherever learning lives.
+vahana:
+  name: Hamsa
+  sanskrit: हंस
+  represents: The swan that takes only the milk from milk-and-water — knowledge selecting the essential. Some traditions seat her on the peacock instead.
 status: draft
 ---
 

@@ -8,6 +8,28 @@ import { glob } from 'astro/loaders';
  */
 const status = z.enum(['draft', 'verified']);
 
+/**
+ * A deity's mount, given real presence on the page (name, what it is, what
+ * it represents) instead of a footnote. Forms may override the deity's —
+ * some forms carry a different mount (Durga's lion vs Parvati's Nandi).
+ */
+const vahana = z.object({
+  name: z.string(),
+  sanskrit: z.string().optional(),
+  represents: z.string(), // one line on what the mount means
+});
+
+/**
+ * An āyudha — an object the deity holds (conch, discus, flute, noose).
+ * Rendered as an interactive loadout on the god page: each one carries its
+ * one-line meaning, so the idol is explored, not just watched.
+ */
+const ayudha = z.object({
+  name: z.string(),
+  sanskrit: z.string().optional(),
+  represents: z.string(),
+});
+
 /** A Purana, epic, agama, regional tradition, or modern reference a claim cites. */
 const traditions = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/traditions' }),
@@ -45,6 +67,17 @@ const lokas = defineCollection({
   }),
 });
 
+/**
+ * A kin edge, authored one direction only (the helper in src/lib/content.ts
+ * derives the inverse): `relation` is what the *referenced* deity is to this
+ * one. `note` carries tradition variants honestly (e.g. Devi-as-Parvati).
+ */
+const kin = z.object({
+  deity: reference('deities'),
+  relation: z.enum(['consort', 'parent', 'child', 'sibling']),
+  note: z.string().optional(),
+});
+
 /** Top-level deity (e.g. Vishnu). tier 1 = deep coverage, tier 2 = stub depth. */
 const deities = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/deities' }),
@@ -52,10 +85,14 @@ const deities = defineCollection({
     name: z.string(),
     sanskrit: z.string().optional(),
     epithet: z.string().optional(),
+    line: z.string().optional(), // ≤9-word poetic line for the mandala surface
     tier: z.union([z.literal(1), z.literal(2)]),
     glyph: z.string(), // path under /public — iconographic placeholder or mark
     loka: reference('lokas').optional(), // where this deity is stationed in the cosmology
     lokaNote: z.string().optional(), // honest caveat, e.g. "beyond the fourteen" or list variants
+    vahana: vahana.optional(),
+    ayudhas: z.array(ayudha).optional(),
+    kin: z.array(kin).optional(),
     status,
   }),
 });
@@ -73,6 +110,8 @@ const forms = defineCollection({
     iconography: z.string().optional(),
     listVariantNote: z.string().optional(), // e.g. Buddha vs Balarama in avatar lists
     glyph: z.string(),
+    vahana: vahana.optional(), // overrides the parent deity's where a form rides differently
+    ayudhas: z.array(ayudha).optional(),
     status,
   }),
 });
@@ -141,6 +180,30 @@ const images = defineCollection({
   }),
 });
 
+/**
+ * A single verse/mantra of a text — the unit the stepped reader plays
+ * (docs/ROADMAP.md, V-series). One file per verse under
+ * verses/<text-id>/NN.md so a text's verses sit together and `order`
+ * sorts the reading. `meaning` is our own plain-language rendering
+ * written from the Sanskrit: published translations are consulted and
+ * cited in `sources`, never reproduced.
+ */
+const verses = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/verses' }),
+  schema: z.object({
+    text: reference('texts'),
+    order: z.number(), // 1-based position within the text
+    devanagari: z.string(),
+    transliteration: z.string(), // IAST
+    meaning: z.string(), // our own rendering, a few short sentences
+    note: z.string().optional(), // one quiet line of context after the meaning
+    concepts: z.array(z.string()).optional(), // graph tags: 'om', 'turiya', …
+    citation: z.string(), // e.g. "Māṇḍūkya Upaniṣad, mantra 1"
+    sources: z.array(z.string()).min(1),
+    status,
+  }),
+});
+
 /* ---- the Darshana side: texts, schools, philosophers ---- */
 
 /**
@@ -190,10 +253,26 @@ const philosophers = defineCollection({
     periodStart: z.number(),
     school: reference('schools').optional(),
     epithet: z.string().optional(), // e.g. "the great reconciler"
+    coreClaim: z.string().optional(), // the doctrine in one sentence, shown before the biography
     contributions: z.array(z.string()).min(1), // key ideas, short phrases
-    works: z.array(z.string()).optional(),
-    quote: z.string().optional(),
-    quoteSource: z.string().optional(),
+    /* works carry real content, not a bibliography line — where a thinker
+     * left short-form verse (Bhaja Govindam, a doha, a kirtan), a sourced
+     * excerpt renders as an "in their own words" module. */
+    works: z
+      .array(
+        z.object({
+          title: z.string(),
+          note: z.string().optional(), // what it is / why it matters, one line
+          excerpt: z.string().optional(), // a short sourced verse/passage, in their own words
+          excerptSource: z.string().optional(), // required in practice when excerpt is present
+        }),
+      )
+      .optional(),
+    quotes: z.array(z.object({ text: z.string(), source: z.string() })).optional(),
+    /* where they taught, the four mathas, etc. — same lat/lng pattern as temples */
+    places: z
+      .array(z.object({ name: z.string(), lat: z.number(), lng: z.number(), note: z.string() }))
+      .optional(),
     sources: z.array(z.string()).min(1),
     status,
   }),
@@ -204,15 +283,34 @@ const philosophers = defineCollection({
  * deity or form exactly the way stories and temples do, so adding phase 2
  * content requires no re-architecture. */
 
+/**
+ * A mantra ships text-first: Devanagari, transliteration, translation, all
+ * cited. Audio is optional and carries the same mandatory provenance the
+ * images collection enforces — a wrongly pronounced or misattributed chant
+ * is the audio equivalent of a hallucinated temple. No clean license and
+ * attribution chain, no audio; the mantra ships text-only instead.
+ */
 const mantras = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/mantras' }),
-  schema: z.object({
-    name: z.string(),
-    deity: reference('deities').optional(),
-    form: reference('forms').optional(),
-    tradition: reference('traditions').optional(),
-    status,
-  }),
+  schema: z
+    .object({
+      name: z.string(),
+      deity: reference('deities').optional(),
+      form: reference('forms').optional(),
+      tradition: reference('traditions').optional(),
+      sanskrit: z.string(), // Devanagari
+      transliteration: z.string(),
+      translation: z.string(),
+      audio: z.string().optional(), // /public path or hosted URL
+      audioLicense: z.string().optional(), // e.g. "Public domain", "CC BY-SA 4.0"
+      audioAttribution: z.string().optional(), // reciter/source, "Unknown, via ..."
+      audioSource: z.string().optional(), // where it was obtained
+      sources: z.array(z.string()).min(1), // textual citation, same as everywhere else
+      status,
+    })
+    .refine((m) => !m.audio || (m.audioLicense && m.audioAttribution && m.audioSource), {
+      message: 'mantra audio needs license + attribution + source, same as images',
+    }),
 });
 
 const rituals = defineCollection({
@@ -244,6 +342,7 @@ export const collections = {
   stories,
   temples,
   images,
+  verses,
   texts,
   schools,
   philosophers,

@@ -2,10 +2,15 @@
 name: Indra
 sanskrit: इन्द्र
 epithet: King of the Devas
+line: Thunder-king of the rain-washed heavens
 tier: 2
 glyph: /glyphs/indra.svg
 loka: svarloka
 lokaNote: Svarloka's king, ruling the devas from Amaravati.
+vahana:
+  name: Airavata
+  sanskrit: ऐरावत
+  represents: The white elephant born of the churning of the ocean — the rain-cloud given tusks; kingship among the gods.
 status: draft
 ---
 

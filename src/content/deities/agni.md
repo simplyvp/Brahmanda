@@ -2,10 +2,15 @@
 name: Agni
 sanskrit: अग्नि
 epithet: The Fire of Sacrifice
+line: The fire that carries every offering upward
 tier: 2
 glyph: /glyphs/agni.svg
 loka: svarloka
 lokaNote: Counted among the devas of Svarloka — yet as fire itself he lives on every hearth of Bhuloka.
+vahana:
+  name: The ram
+  sanskrit: मेष
+  represents: The sacrificial beast — the carrier of offerings is himself carried by one.
 status: draft
 ---
 

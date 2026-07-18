@@ -1,0 +1,634 @@
+---
+/**
+ * Krishna — promoted to his own page (decision 2026-07-10).
+ *
+ * In the data model he stays what he is: a form of Vishnu, eighth of the
+ * Dashavatara. Only the route is special — he sits at the exact seam between
+ * the two doors (forms and stories on the religion side, the Gita on the
+ * philosophy side), and the Gita chat will live here.
+ */
+import { render, getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import MayaImage from '../../components/MayaImage.astro';
+import BrandMark from '../../components/BrandMark.astro';
+import { getVisible, SHOW_DRAFTS } from '../../lib/content';
+import { searchUrl } from '../../lib/cite';
+import SoundGlyph from '../../components/SoundGlyph.astro';
+
+const forms = await getVisible('forms');
+const krishna = forms.find((f) => f.id === 'krishna')!;
+const vishnu = (await getVisible('deities')).find((d) => d.id === 'vishnu');
+
+const images = await getVisible('images');
+const stories = (await getVisible('stories')).filter((s) => s.data.form?.id === 'krishna');
+const temples = (await getVisible('temples')).filter((t) => t.data.form?.id === 'krishna');
+const mantras = (await getVisible('mantras')).filter((m) => m.data.form?.id === 'krishna');
+const gita = (await getVisible('texts')).find((t) => t.id === 'bhagavad-gita');
+const traditions = await getCollection('traditions');
+const traditionName = new Map(traditions.map((t) => [t.id, t.data.name]));
+
+const portrait = images.find(
+  (i) => i.data.target.collection === 'forms' && i.data.target.id === 'krishna',
+)?.data;
+
+const Body = (await render(krishna)).Content;
+
+const storyGroups = (() => {
+  const groups = new Map<string, typeof stories>();
+  for (const s of stories) {
+    const gk = s.data.variantGroup ?? `single:${s.id}`;
+    if (!groups.has(gk)) groups.set(gk, []);
+    groups.get(gk)!.push(s);
+  }
+  return groups;
+})();
+const renderedStories = await Promise.all(
+  [...storyGroups.values()].map((g) =>
+    Promise.all(g.map(async (s) => ({ story: s, Content: (await render(s)).Content }))),
+  ),
+);
+const renderedTemples = await Promise.all(
+  temples.map(async (t) => ({ temple: t, Content: (await render(t)).Content })),
+);
+
+/* Krishna's own atmosphere: midnight blue, a peacock glow */
+const tint = { a: '#0f1b2d', b: '#080c14', glow: '#9fd4c8' };
+---
+
+<Base title="Brahmāṇḍa — Krishna">
+  <div id="abode-bg" aria-hidden="true" style={`--ta:${tint.a};--tb:${tint.b}`}></div>
+  <canvas id="motes" aria-hidden="true"></canvas>
+
+  <header id="chrome-top">
+    <a class="pill" href="/religion">← loka yātrā</a>
+    <BrandMark href="/" label="krishna" />
+    <span class="chrome-spacer"></span>
+    <a class="pill" href="/religion/vishnu">vishnu ↑</a>
+    <a class="pill" href="/religion/mandala">devata mandala ⌘</a>
+    <SoundGlyph />
+    {SHOW_DRAFTS && <a class="pill" href="/review">review drafts</a>}
+  </header>
+
+  <main id="deity-page">
+    <section class="hero">
+      {portrait && <MayaImage class="hero-img" src={portrait.src} alt={krishna.data.name} eager />}
+      <div class="hero-scrim" aria-hidden="true"></div>
+      <div class="hero-copy">
+        <p class="dev">{krishna.data.sanskrit}</p>
+        <h1>{krishna.data.name}</h1>
+        <p class="tag">
+          {krishna.data.represents}
+          {SHOW_DRAFTS && krishna.data.status === 'draft' && <span class="badge-draft">draft</span>}
+        </p>
+        <p class="meta-line">
+          <a class="pill" href="/religion/vishnu">
+            ☸ {krishna.data.group} · descent {String(krishna.data.order ?? 0).padStart(2, '0')} — an avatar of Vishnu
+          </a>
+        </p>
+        {krishna.data.iconography && <p class="loka-note">{krishna.data.iconography}</p>}
+      </div>
+      {portrait && (
+        <p class="hero-credit">
+          {portrait.attribution} · {portrait.license} ·{' '}
+          <a class="src-link" href={portrait.source} target="_blank" rel="noopener noreferrer">source ↗</a>
+        </p>
+      )}
+      <p class="scroll-cue" aria-hidden="true">↓</p>
+    </section>
+
+    {(krishna.data.ayudhas ?? []).length > 0 && (
+      <section class="ayudhas">
+        <p class="eyebrow reveal">āyudha · what the hands hold</p>
+        <div class="ayudha-row reveal" id="ayudha-row">
+          {krishna.data.ayudhas!.map((a, i) => (
+            <button class:list={['ayudha', { on: i === 0 }]} data-idx={i} type="button">
+              <span class="ay-sk">{a.sanskrit ?? '·'}</span>
+              <b>{a.name}</b>
+            </button>
+          ))}
+        </div>
+        <p
+          class="ayudha-line reveal"
+          id="ayudha-line"
+          data-lines={JSON.stringify(krishna.data.ayudhas!.map((a) => a.represents))}
+        >
+          {krishna.data.ayudhas![0].represents}
+        </p>
+      </section>
+    )}
+
+    <section class="essence">
+      <div class="prose reveal"><Body /></div>
+    </section>
+
+    {gita && (
+      <section class="gita">
+        <div class="gita-card reveal">
+          <p class="eyebrow">the word he left · at the seam of the two doors</p>
+          <h2>{gita.data.sanskrit} <span class="g-en">{gita.data.name}</span></h2>
+          <p class="g-core">“{gita.data.coreIdea}”</p>
+          <p class="g-note">
+            Spoken on the field of Kurukshetra; read for two thousand years as philosophy.
+            The same text stands on the other door of this archive.
+          </p>
+          <p class="g-links">
+            <a class="pill" href="/philosophy">read it among the ways of seeing →</a>
+          </p>
+          <p class="cite">{gita.data.period}</p>
+        </div>
+      </section>
+    )}
+
+    <section class="chat" id="gita-chat">
+      <header class="section-head reveal">
+        <p class="eyebrow">saṁvāda · the dialogue</p>
+        <h2>Ask the Charioteer</h2>
+        <p class="chat-label"><span class="pill label-pill">speaking as krishna · in the bhagavad gita</span></p>
+        <p class="section-sub">
+          Ask about a verse, a concept, a story from the Gita. An AI study companion grounded in one
+          text — every answer points to its verse, and where the text is silent, it says so.
+        </p>
+      </header>
+      <div class="chat-shell reveal">
+        <div id="thread" aria-live="polite"></div>
+        <div class="chips" id="chips">
+          <button class="chip" type="button">What does 2.47 actually ask of me?</button>
+          <button class="chip" type="button">Who is the sthitaprajña?</button>
+          <button class="chip" type="button">Why did Arjuna put down his bow?</button>
+        </div>
+        <form id="chat-form" autocomplete="off">
+          <input
+            id="chat-input"
+            type="text"
+            maxlength="600"
+            placeholder="ask about a verse, a concept…"
+            aria-label="Your question about the Bhagavad Gita"
+          />
+          <button class="send" type="submit" aria-label="Send">→</button>
+        </form>
+      </div>
+    </section>
+
+    {mantras.length > 0 && (
+      <section class="mantras">
+        <header class="section-head reveal">
+          <p class="eyebrow">mantra · japa</p>
+          <h2>On the tongue</h2>
+        </header>
+        {mantras.map((m) => (
+          <div class="mantra-card reveal">
+            <p class="m-name">{m.data.name}</p>
+            <p class="m-sa">{m.data.sanskrit}</p>
+            <p class="m-tr">{m.data.transliteration}</p>
+            <p class="m-en">{m.data.translation}</p>
+            {m.data.audio ? (
+              <div class="m-audio">
+                <audio controls preload="none" src={m.data.audio}></audio>
+                <p class="cite">
+                  {m.data.audioAttribution} · {m.data.audioLicense} ·{' '}
+                  <a class="src-link" href={m.data.audioSource} target="_blank" rel="noopener noreferrer">source ↗</a>
+                </p>
+              </div>
+            ) : (
+              <p class="m-pending">recording pending — audio ships only with verified license, attribution and pronunciation.</p>
+            )}
+            <p class="cite">
+              sources: {m.data.sources.map((s: string, i: number) => (
+                <>
+                  {i > 0 && ' · '}
+                  <a class="src-link" href={searchUrl(s)} target="_blank" rel="noopener noreferrer">{s}</a>
+                </>
+              ))}
+            </p>
+          </div>
+        ))}
+      </section>
+    )}
+
+    {renderedStories.length > 0 && (
+      <section class="stories">
+        <header class="section-head reveal">
+          <p class="eyebrow">kathā</p>
+          <h2>Stories</h2>
+        </header>
+        {renderedStories.map((group) => (
+          <div class:list={['story-group', 'reveal', { conflict: group.length > 1 }]}>
+            {group.length > 1 && (
+              <p class="conflict-note">Traditions tell this differently — versions shown side by side, none preferred.</p>
+            )}
+            <div class="story-cards">
+              {group.map((s) => {
+                const StoryBody = s.Content;
+                return (
+                  <article class="card">
+                    <p class="eyebrow">
+                      {traditionName.get(s.story.data.tradition.id) ?? s.story.data.tradition.id}
+                      {SHOW_DRAFTS && s.story.data.status === 'draft' && <span class="badge-draft">draft</span>}
+                    </p>
+                    <h3>{s.story.data.title}</h3>
+                    <div class="prose small"><StoryBody /></div>
+                    <p class="cite">
+                      <a class="src-link" href={searchUrl(s.story.data.citation)} target="_blank" rel="noopener noreferrer">{s.story.data.citation}</a>
+                    </p>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </section>
+    )}
+
+    <section class="temples">
+      <header class="section-head reveal">
+        <p class="eyebrow">kṣetra</p>
+        <h2>Temples</h2>
+        {renderedTemples.some((t) => t.temple.data.lat != null && t.temple.data.lng != null) && (
+          <p class="section-sub">street imagery almost never enters a sanctum — “the approach” shows the exterior where coverage exists, and nothing where it doesn’t.</p>
+        )}
+      </header>
+      {renderedTemples.length === 0 ? (
+        <p class="pending reveal">temple documentation pending.</p>
+      ) : (
+        <div class="temple-cards">
+          {renderedTemples.map((t) => {
+            const TempleBody = t.Content;
+            return (
+              <article class="card reveal">
+                <p class="eyebrow">
+                  {[t.temple.data.place, t.temple.data.state ?? t.temple.data.country].filter(Boolean).join(', ')}
+                  {SHOW_DRAFTS && t.temple.data.status === 'draft' && <span class="badge-draft">draft</span>}
+                </p>
+                <h3>{t.temple.data.name}</h3>
+                <div class="prose small"><TempleBody /></div>
+                <p class="cite">
+                  sources: {t.temple.data.sources.map((s: string, i: number) => (
+                    <>
+                      {i > 0 && ' · '}
+                      <a class="src-link" href={searchUrl(s)} target="_blank" rel="noopener noreferrer">{s}</a>
+                    </>
+                  ))}
+                </p>
+                {t.temple.data.lat != null && t.temple.data.lng != null && (
+                  <p class="approach">
+                    <a class="pill" href={`https://www.google.com/maps?layer=c&cbll=${t.temple.data.lat},${t.temple.data.lng}`} target="_blank" rel="noopener noreferrer">view the approach ↗</a>
+                  </p>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </section>
+
+    <footer class="deity-end">
+      <a class="pill" href="/religion/vishnu">← vishnu, whose descent this is</a>
+      <a class="pill" href="/religion/mandala">the devata mandala ⌘</a>
+    </footer>
+  </main>
+</Base>
+
+<style>
+  :global(body) { background: #080c14; }
+  #abode-bg {
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(1200px 800px at 50% 10%, var(--ta) 0%, transparent 65%),
+      linear-gradient(var(--tb), #060a10);
+  }
+  #motes { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+  #chrome-top { position: fixed; top: 1rem; left: 1rem; right: 1rem; display: flex; gap: 0.5rem; z-index: 20; flex-wrap: wrap; }
+  .chrome-spacer { flex: 1; }
+  .wordmark em { color: #9fd4c8; font-style: normal; margin-left: 0.4rem; text-transform: none; letter-spacing: 0.08em; }
+
+  #deity-page { position: relative; z-index: 2; }
+
+  .hero { min-height: 100vh; position: relative; display: grid; place-items: end start; overflow: hidden; }
+  .hero :global(.hero-img) { position: absolute; inset: 0; }
+  .hero :global(.hero-img img) { width: 100%; height: 100%; object-fit: cover; }
+  .hero-scrim {
+    position: absolute; inset: 0;
+    background: linear-gradient(to top, rgba(8, 12, 20, 0.96) 0%, rgba(8, 12, 20, 0.55) 34%, rgba(8, 12, 20, 0.15) 60%, rgba(8, 12, 20, 0.4) 100%);
+  }
+  .hero-copy { position: relative; padding: 0 clamp(1.5rem, 6vw, 5rem) 12vh; max-width: 48rem; }
+  .dev { font-family: var(--serif); font-size: clamp(1.3rem, 2.2vw, 1.9rem); color: #b9d2e8; opacity: 0.85; }
+  .hero h1 {
+    font-family: var(--serif); font-weight: 500;
+    font-size: clamp(3.4rem, 10vw, 7.5rem);
+    line-height: 0.95;
+    color: #eef4f7;
+    margin: 0.2rem 0 0.8rem;
+    text-shadow: 0 2px 40px rgba(0, 0, 0, 0.6);
+  }
+  .tag { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.22em; text-transform: uppercase; color: #c8d8dd; display: flex; gap: 0.6rem; align-items: center; margin-bottom: 1.1rem; max-width: 40rem; line-height: 1.8; }
+  .meta-line { margin-bottom: 0.9rem; }
+  .loka-note { font-size: 0.84rem; font-style: italic; color: #a8bccd; max-width: 32rem; line-height: 1.6; }
+  .hero-credit { position: absolute; right: 1.2rem; bottom: 1.1rem; font-family: var(--mono); font-size: 0.58rem; letter-spacing: 0.05em; color: #7d8b95; }
+  .hero-credit a { color: #9dadb8; }
+  .scroll-cue { position: absolute; bottom: 1.2rem; left: 50%; transform: translateX(-50%); color: #8fa5ae; animation: bob 2.2s ease-in-out infinite; }
+  @keyframes bob { 0%, 100% { transform: translate(-50%, 0); opacity: 0.5; } 50% { transform: translate(-50%, 8px); opacity: 1; } }
+
+  /* āyudha loadout */
+  .ayudhas { padding: 9vh 1.5rem 0; text-align: center; }
+  .ayudha-row { display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: center; margin: 1.4rem 0 1.1rem; }
+  .ayudha {
+    font: inherit;
+    color: inherit;
+    display: grid;
+    gap: 0.15rem;
+    background: rgba(7, 12, 18, 0.5);
+    border: 1px solid rgba(159, 212, 200, 0.16);
+    border-radius: 14px;
+    padding: 0.65rem 1.1rem;
+    cursor: pointer;
+    transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.3s, box-shadow 0.4s;
+  }
+  .ayudha:hover { transform: translateY(-4px); border-color: rgba(159, 212, 200, 0.42); }
+  .ayudha.on { border-color: rgba(159, 212, 200, 0.55); box-shadow: 0 0 30px rgba(120, 200, 180, 0.1); }
+  .ay-sk { font-family: var(--serif); font-size: 1.15rem; color: #b7e0d4; }
+  .ayudha b { font-family: var(--mono); font-size: 0.58rem; font-weight: 400; letter-spacing: 0.16em; text-transform: uppercase; color: #93a8b4; }
+  .ayudha.on b { color: #c8d8dd; }
+  .ayudha-line {
+    max-width: 30rem;
+    margin: 0 auto;
+    min-height: 2.6em;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 1.02rem;
+    line-height: 1.6;
+    color: #b8ccc6;
+    transition: opacity 0.35s;
+  }
+  .ayudha-line.swap { opacity: 0; }
+
+  .essence { padding: 10vh 1.5rem 8vh; }
+  .essence .prose { max-width: 42rem; margin: 0 auto; }
+  .prose :global(p) { line-height: 1.8; margin: 0 0 1.1rem; color: #ccd6d2; font-size: 1.05rem; }
+  .prose.small :global(p) { font-size: 0.85rem; line-height: 1.65; color: #b8c4c0; }
+
+  /* the Gita — the seam between the two doors */
+  .gita { padding: 4vh 1.5rem; }
+  .gita-card {
+    max-width: 38rem;
+    margin: 0 auto;
+    border: 1px solid rgba(159, 212, 200, 0.22);
+    border-radius: 18px;
+    background: rgba(8, 14, 20, 0.6);
+    padding: 1.8rem 1.8rem 1.4rem;
+    text-align: center;
+    box-shadow: 0 0 70px rgba(120, 200, 180, 0.06) inset;
+  }
+  .gita-card .eyebrow { justify-content: center; }
+  .gita-card h2 { font-family: var(--serif); font-weight: 500; font-size: clamp(1.8rem, 4vw, 2.6rem); color: #eef4f7; margin: 0.6rem 0 0.7rem; }
+  .g-en { font-size: 1rem; color: #8fa5ae; margin-left: 0.5rem; }
+  .g-core { font-family: var(--serif); font-style: italic; font-size: 1.15rem; line-height: 1.6; color: #cfe0da; margin-bottom: 0.8rem; }
+  .g-note { font-size: 0.85rem; color: #a8bccd; line-height: 1.65; max-width: 30rem; margin: 0 auto 1rem; }
+  .g-links { margin-bottom: 0.9rem; }
+
+  /* the dialogue */
+  .chat { padding: 8vh 1.5rem 6vh; }
+  .chat-label { margin: 0.9rem 0 0.2rem; }
+  .label-pill { cursor: default; color: #9fd4c8; border-color: rgba(159, 212, 200, 0.3); }
+  .chat-shell {
+    max-width: 40rem;
+    margin: 0 auto;
+    border: 1px solid rgba(159, 212, 200, 0.16);
+    border-radius: 18px;
+    background: rgba(7, 12, 18, 0.62);
+    padding: 1.1rem;
+    backdrop-filter: blur(8px);
+  }
+  /* bubbles are created by JS, so everything under #thread must be :global —
+     Astro's scope attribute never lands on them */
+  #thread { display: grid; gap: 0.7rem; max-height: 52vh; overflow-y: auto; padding: 0.2rem 0.2rem 0.4rem; scroll-behavior: smooth; }
+  #thread:empty { display: none; }
+  #thread :global(.msg) { max-width: 88%; padding: 0.7rem 0.95rem; border-radius: 14px; font-size: 0.92rem; line-height: 1.7; }
+  #thread :global(.msg p) { margin: 0 0 0.6rem; }
+  #thread :global(.msg p:last-child) { margin-bottom: 0; }
+  #thread :global(.msg.seeker) { justify-self: end; background: rgba(40, 52, 66, 0.55); color: #dbe4ea; border: 1px solid #2b3a48; border-bottom-right-radius: 4px; }
+  #thread :global(.msg.krishna) { justify-self: start; font-family: var(--serif); font-size: 1.02rem; color: #dfe9e4; background: rgba(13, 24, 24, 0.6); border: 1px solid rgba(159, 212, 200, 0.2); border-bottom-left-radius: 4px; }
+  #thread :global(.msg.krishna .verse) { color: var(--amber); font-family: var(--mono); font-size: 0.78em; letter-spacing: 0.04em; }
+  #thread :global(.msg.note) { justify-self: center; font-family: var(--mono); font-size: 0.64rem; letter-spacing: 0.06em; color: #8fa5ae; background: none; border: 1px dashed #2b3c44; text-align: center; }
+  #thread :global(.msg.thinking) { justify-self: start; color: #8fa5ae; border: 1px solid rgba(159, 212, 200, 0.12); background: rgba(13, 24, 24, 0.4); }
+  #thread :global(.msg.thinking i) { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #9fd4c8; margin: 0 2px; animation: think 1.2s ease-in-out infinite; }
+  #thread :global(.msg.thinking i:nth-child(2)) { animation-delay: 0.18s; }
+  #thread :global(.msg.thinking i:nth-child(3)) { animation-delay: 0.36s; }
+  @keyframes think { 0%, 100% { opacity: 0.25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
+  .chips { display: flex; flex-wrap: wrap; gap: 0.45rem; justify-content: center; padding: 0.8rem 0.2rem; }
+  .chip {
+    font: inherit; font-size: 0.78rem;
+    color: #a8c5bd;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(159, 212, 200, 0.18);
+    border-radius: 999px;
+    padding: 0.35rem 0.85rem;
+    cursor: pointer;
+    transition: color 0.25s, border-color 0.25s, transform 0.3s;
+  }
+  .chip:hover { color: #dfe9e4; border-color: rgba(159, 212, 200, 0.45); transform: translateY(-2px); }
+  #chat-form { display: flex; gap: 0.5rem; margin-top: 0.2rem; }
+  #chat-input {
+    flex: 1;
+    font: inherit; font-size: 0.92rem;
+    color: #e9f1ee;
+    background: rgba(10, 16, 22, 0.8);
+    border: 1px solid #22333c;
+    border-radius: 12px;
+    padding: 0.75rem 1rem;
+    outline: none;
+    transition: border-color 0.25s;
+  }
+  #chat-input:focus { border-color: rgba(159, 212, 200, 0.5); }
+  #chat-input::placeholder { color: #5f7078; }
+  .send {
+    font: inherit; font-size: 1.1rem;
+    width: 46px;
+    color: #9fd4c8;
+    background: rgba(159, 212, 200, 0.08);
+    border: 1px solid rgba(159, 212, 200, 0.3);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: background 0.25s, transform 0.2s;
+  }
+  .send:hover { background: rgba(159, 212, 200, 0.16); }
+  .send:disabled { opacity: 0.4; cursor: default; }
+
+  .mantras { padding: 6vh 1.5rem; }
+  .mantra-card {
+    max-width: 36rem;
+    margin: 0 auto 1.2rem;
+    border: 1px solid rgba(159, 212, 200, 0.14);
+    border-radius: 16px;
+    background: rgba(7, 12, 18, 0.55);
+    padding: 1.6rem 1.6rem 1.3rem;
+    text-align: center;
+  }
+  .m-name { font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.24em; text-transform: uppercase; color: #8fa5ae; margin-bottom: 0.9rem; }
+  .m-sa { font-family: var(--serif); font-size: clamp(1.4rem, 3.2vw, 2rem); color: #eef4f7; line-height: 1.6; }
+  .m-tr { font-style: italic; color: #a8c5bd; margin: 0.55rem 0 0.35rem; font-size: 0.95rem; line-height: 1.6; }
+  .m-en { color: #b8c4c0; font-size: 0.88rem; line-height: 1.6; margin-bottom: 0.9rem; }
+  .m-audio audio { width: 100%; margin-bottom: 0.4rem; }
+  .m-pending {
+    font-family: var(--mono);
+    font-size: 0.62rem; letter-spacing: 0.06em;
+    color: #8fa5ae;
+    border: 1px dashed #2b3c44;
+    border-radius: 8px;
+    padding: 0.5rem 0.7rem;
+    margin-bottom: 0.9rem;
+  }
+
+  .section-head { text-align: center; max-width: 40rem; margin: 0 auto 2.6rem; }
+  .section-head h2 { font-family: var(--serif); font-weight: 500; font-size: clamp(2rem, 4.6vw, 3.2rem); color: #e9f1ee; margin-top: 0.5rem; }
+  .section-sub { color: #93a8b4; font-size: 0.85rem; margin-top: 0.6rem; line-height: 1.6; }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 0.62rem; letter-spacing: 0.24em; text-transform: uppercase;
+    color: #8fa5ae;
+    display: flex; justify-content: center; gap: 0.5rem;
+  }
+
+  .stories, .temples { padding: 8vh clamp(1.5rem, 6vw, 5rem); max-width: 72rem; margin: 0 auto; }
+  .conflict-note { font-size: 0.78rem; color: var(--amber); font-family: var(--mono); letter-spacing: 0.04em; margin-bottom: 0.6rem; }
+  .story-group { margin-bottom: 1.4rem; }
+  .story-cards { display: grid; gap: 0.9rem; }
+  @media (min-width: 900px) { .story-group.conflict .story-cards { grid-template-columns: 1fr 1fr; } }
+  .card { border: 1px solid rgba(159, 212, 200, 0.12); border-radius: 14px; padding: 1.1rem 1.2rem; background: rgba(7, 11, 17, 0.5); }
+  .card h3 { font-family: var(--serif); font-weight: 500; font-size: 1.15rem; margin: 0.45rem 0 0.6rem; color: #e9f1ee; }
+  .card .eyebrow { justify-content: flex-start; }
+  .cite { font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.05em; color: #6e7f86; line-height: 1.6; }
+  .temple-cards { display: grid; gap: 0.9rem; grid-template-columns: 1fr; }
+  @media (min-width: 900px) { .temple-cards { grid-template-columns: 1fr 1fr; } }
+  .approach { margin-top: 0.8rem; }
+  .pending {
+    font-family: var(--mono);
+    font-size: 0.72rem; letter-spacing: 0.06em;
+    color: #8fa5ae;
+    border: 1px dashed #2b3c44;
+    border-radius: 10px;
+    padding: 0.9rem 1rem;
+    line-height: 1.7;
+    max-width: 34rem;
+    margin: 0 auto;
+    text-align: center;
+  }
+
+  .deity-end { display: flex; gap: 0.6rem; justify-content: center; padding: 6vh 1.5rem 12vh; flex-wrap: wrap; }
+
+  .reveal { opacity: 0; transform: translateY(26px); transition: opacity 0.9s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .reveal.in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } }
+</style>
+
+<script>
+  import { initSound, omSwell } from '../../scripts/sound';
+  import { initMotes } from '../../scripts/motes';
+
+  /* fireflies in peacock tint */
+  initMotes(document.getElementById('motes') as HTMLCanvasElement, { color: '159,212,200', count: 85 });
+
+  const io = new IntersectionObserver(
+    (es) => es.forEach((e) => e.isIntersecting && e.target.classList.add('in')),
+    { threshold: 0.15 },
+  );
+  document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+
+  initSound(document.querySelector('[data-sound-toggle]')!, 'devata');
+  addEventListener('pointerdown', () => setTimeout(omSwell, 300), { once: true });
+
+  /* ---------- āyudha loadout ---------- */
+  const ayRow = document.getElementById('ayudha-row');
+  if (ayRow) {
+    const line = document.getElementById('ayudha-line')!;
+    const lines: string[] = JSON.parse(line.dataset.lines!);
+    const items = [...ayRow.querySelectorAll<HTMLButtonElement>('.ayudha')];
+    const pick = (i: number) => {
+      items.forEach((b, k) => b.classList.toggle('on', k === i));
+      line.classList.add('swap');
+      setTimeout(() => {
+        line.textContent = lines[i];
+        line.classList.remove('swap');
+      }, 200);
+    };
+    items.forEach((b, i) => {
+      b.addEventListener('click', () => pick(i));
+      b.addEventListener('pointerenter', () => pick(i));
+    });
+  }
+
+  /* ---------- the Gita chat ---------- */
+  const thread = document.getElementById('thread')!;
+  const form = document.getElementById('chat-form') as HTMLFormElement;
+  const input = document.getElementById('chat-input') as HTMLInputElement;
+  const send = form.querySelector<HTMLButtonElement>('.send')!;
+  const chips = document.getElementById('chips')!;
+
+  type Turn = { role: 'user' | 'assistant'; content: string };
+  const history: Turn[] = [];
+  let busy = false;
+
+  const escapeHtml = (s: string) =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  /* escaped text → paragraphs, with (2.47)-style refs highlighted */
+  const renderKrishna = (s: string) =>
+    escapeHtml(s)
+      .replace(/\((?:Gita\s+)?(\d{1,2}\.\d{1,3}(?:\s*[–-]\s*\d{1,3})?)\)/g, '<span class="verse">($1)</span>')
+      .split(/\n{2,}/)
+      .map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`)
+      .join('');
+
+  function bubble(cls: string, html: string) {
+    const el = document.createElement('div');
+    el.className = `msg ${cls}`;
+    el.innerHTML = html;
+    thread.appendChild(el);
+    thread.scrollTop = thread.scrollHeight;
+    return el;
+  }
+
+  async function ask(text: string) {
+    if (busy || !text.trim()) return;
+    busy = true;
+    send.disabled = true;
+    chips.style.display = 'none';
+    const q = text.trim();
+    input.value = '';
+    bubble('seeker', `<p>${escapeHtml(q)}</p>`);
+    history.push({ role: 'user', content: q });
+    const wait = bubble('thinking', '<i></i><i></i><i></i>');
+
+    try {
+      const res = await fetch('/api/gita-chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: history }),
+      });
+      const data = await res.json().catch(() => ({}));
+      wait.remove();
+      if (!res.ok || !data.reply) {
+        history.pop(); // let the seeker retry the same question
+        bubble('note', escapeHtml(data.error ?? 'Something broke on the way. Try again.'));
+      } else {
+        history.push({ role: 'assistant', content: data.reply });
+        bubble('krishna', renderKrishna(data.reply));
+      }
+    } catch {
+      wait.remove();
+      history.pop();
+      bubble('note', 'The connection failed. Try again in a moment.');
+    } finally {
+      busy = false;
+      send.disabled = false;
+      input.focus();
+    }
+  }
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    ask(input.value);
+  });
+  chips.querySelectorAll<HTMLButtonElement>('.chip').forEach((c) =>
+    c.addEventListener('click', () => ask(c.textContent ?? '')),
+  );
+</script>

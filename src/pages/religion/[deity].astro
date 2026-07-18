@@ -1,11 +1,11 @@
 ---
 import { render, getCollection } from 'astro:content';
 import Base from '../../layouts/Base.astro';
-import DeityPanel from '../../components/DeityPanel.astro';
 import MayaImage from '../../components/MayaImage.astro';
 import BrandMark from '../../components/BrandMark.astro';
 import { getVisible, SHOW_DRAFTS } from '../../lib/content';
 import { searchUrl } from '../../lib/cite';
+import SoundGlyph from '../../components/SoundGlyph.astro';
 
 export async function getStaticPaths() {
   const deities = await getVisible('deities');
@@ -23,6 +23,7 @@ const forms = (await getVisible('forms'))
   .sort((a, b) => (a.data.order ?? 0) - (b.data.order ?? 0));
 const stories = (await getVisible('stories')).filter((s) => s.data.deity?.id === deity.id);
 const temples = (await getVisible('temples')).filter((t) => t.data.deity?.id === deity.id);
+const mantras = (await getVisible('mantras')).filter((m) => m.data.deity?.id === deity.id);
 const images = await getVisible('images');
 const lokas = await getVisible('lokas');
 const traditions = await getCollection('traditions');
@@ -38,16 +39,19 @@ const galleryImages = images
       (i.data.target.collection === 'deities' && i.data.target.id === deity.id) ||
       (i.data.target.collection === 'forms' && formIds.has(i.data.target.id)),
   )
-  .map((i) => ({
-    src: i.data.src,
-    attribution: i.data.attribution,
-    license: i.data.license,
-    source: i.data.source,
-    label:
-      i.data.target.collection === 'forms'
-        ? forms.find((f) => f.id === i.data.target.id)?.data.name ?? deity.data.name
-        : deity.data.name,
-  }));
+  .map((i) => {
+    const form =
+      i.data.target.collection === 'forms' ? forms.find((f) => f.id === i.data.target.id) : undefined;
+    return {
+      src: i.data.src,
+      attribution: i.data.attribution,
+      license: i.data.license,
+      source: i.data.source,
+      label: form?.data.name ?? deity.data.name,
+      /* the caption each frame settles into — the animation is the gallery, not decoration */
+      line: form?.data.represents ?? deity.data.epithet ?? '',
+    };
+  });
 
 const heroImage = galleryImages[0];
 const Body = (await render(deity)).Content;
@@ -86,26 +90,47 @@ const ABODE_TINTS: Record<string, { a: string; b: string; glow: string }> = {
   satyaloka: { a: '#2a2210', b: '#131006', glow: '#e9d9a8' },
 };
 const tint = ABODE_TINTS[loka?.id ?? ''] ?? { a: '#1a1420', b: '#0c0910', glow: '#d8cfb8' };
+/* the abode's glow color, as "r,g,b" for the firefly canvas */
+const glowRgb = [0, 2, 4].map((i) => parseInt(tint.glow.slice(1 + i, 3 + i), 16)).join(',');
 
 const galleryJson = JSON.stringify(galleryImages);
+
+/* forms promoted to a full page of their own (decision 2026-07-10: Krishna) */
+const FORM_PAGES = new Map<string, string>([['krishna', '/religion/krishna']]);
 ---
 
 <Base title={`Brahmāṇḍa — ${deity.data.name}`}>
   <div id="abode-bg" aria-hidden="true" style={`--ta:${tint.a};--tb:${tint.b}`}></div>
+  <canvas id="motes" aria-hidden="true" data-glow={glowRgb}></canvas>
 
   <header id="chrome-top">
     <a class="pill" href="/religion">← loka yātrā</a>
     <BrandMark href="/" label={deity.data.name.toLowerCase()} />
     <span class="chrome-spacer"></span>
-    <a class="pill" href="/religion/web">pantheon web ⌘</a>
-    <button class="pill" data-sound-toggle>sound · off</button>
+    <a class="pill" href="/religion/mandala">devata mandala ⌘</a>
+    <SoundGlyph />
     {SHOW_DRAFTS && <a class="pill" href="/review">review drafts</a>}
   </header>
 
   <main id="deity-page">
-    <section class="hero">
-      {heroImage && (
-        <MayaImage class="hero-img" src={heroImage.src} alt={deity.data.name} eager />
+    <section class="hero" id="hero">
+      {galleryImages.length >= 2 ? (
+        <div class="hero-morph" id="hero-morph" data-frames={JSON.stringify(galleryImages)}>
+          <svg class="morph-defs" width="0" height="0" aria-hidden="true">
+            <filter id="morphA" x="-20%" y="-20%" width="140%" height="140%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.012 0.028" numOctaves="2" seed="7" result="n" />
+              <feDisplacementMap in="SourceGraphic" in2="n" scale="0" xChannelSelector="R" yChannelSelector="G" />
+            </filter>
+            <filter id="morphB" x="-20%" y="-20%" width="140%" height="140%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.012 0.028" numOctaves="2" seed="7" result="n" />
+              <feDisplacementMap in="SourceGraphic" in2="n" scale="160" xChannelSelector="R" yChannelSelector="G" />
+            </filter>
+          </svg>
+          <img class="morph-img morph-a" src={galleryImages[0].src} alt={deity.data.name} />
+          <img class="morph-img morph-b" alt="" aria-hidden="true" />
+        </div>
+      ) : (
+        heroImage && <MayaImage class="hero-img" src={heroImage.src} alt={deity.data.name} eager />
       )}
       <div class="hero-scrim" aria-hidden="true"></div>
       <div class="hero-copy">
@@ -122,15 +147,93 @@ const galleryJson = JSON.stringify(galleryImages);
         )}
         {deity.data.lokaNote && <p class="loka-note">{deity.data.lokaNote}</p>}
       </div>
-      {heroImage && (
-        <p class="hero-credit">{heroImage.attribution} · {heroImage.license} · <a class="src-link" href={heroImage.source} target="_blank" rel="noopener noreferrer">source ↗</a></p>
+      {galleryImages.length >= 2 && (
+        <div class="morph-caption" id="morph-caption" aria-live="polite">
+          <b>{galleryImages[0].label}</b>
+          <span>{galleryImages[0].line}</span>
+          <small>drag, or wait — the forms turn on their own</small>
+        </div>
       )}
+      {heroImage && (
+        <p class="hero-credit" id="hero-credit">{heroImage.attribution} · {heroImage.license} · <a class="src-link" href={heroImage.source} target="_blank" rel="noopener noreferrer">source ↗</a></p>
+      )}
+      {galleryImages.length >= 2 && <div class="morph-dots" id="morph-dots" aria-label="forms in the sequence"></div>}
       <p class="scroll-cue" aria-hidden="true">↓</p>
     </section>
+
+    {(deity.data.ayudhas ?? []).length > 0 && (
+      <section class="ayudhas">
+        <p class="eyebrow reveal">āyudha · what the hands hold</p>
+        <div class="ayudha-row reveal" id="ayudha-row">
+          {deity.data.ayudhas!.map((a, i) => (
+            <button class:list={['ayudha', { on: i === 0 }]} data-idx={i} type="button">
+              <span class="ay-sk">{a.sanskrit ?? '·'}</span>
+              <b>{a.name}</b>
+            </button>
+          ))}
+        </div>
+        <p
+          class="ayudha-line reveal"
+          id="ayudha-line"
+          data-lines={JSON.stringify(deity.data.ayudhas!.map((a) => a.represents))}
+        >
+          {deity.data.ayudhas![0].represents}
+        </p>
+      </section>
+    )}
 
     <section class="essence">
       <div class="prose reveal"><Body /></div>
     </section>
+
+    {deity.data.vahana && (
+      <section class="vahana">
+        <div class="vahana-card reveal">
+          <p class="eyebrow">vāhana · the mount</p>
+          <h2>
+            {deity.data.vahana.name}
+            {deity.data.vahana.sanskrit && <span class="v-sk">{deity.data.vahana.sanskrit}</span>}
+          </h2>
+          <p class="v-line">{deity.data.vahana.represents}</p>
+        </div>
+      </section>
+    )}
+
+    {mantras.length > 0 && (
+      <section class="mantras">
+        <header class="section-head reveal">
+          <p class="eyebrow">mantra · japa</p>
+          <h2>On the tongue</h2>
+        </header>
+        {mantras.map((m) => (
+          <div class="mantra-card reveal">
+            <p class="m-name">{m.data.name}</p>
+            <p class="m-sa">{m.data.sanskrit}</p>
+            <p class="m-tr">{m.data.transliteration}</p>
+            <p class="m-en">{m.data.translation}</p>
+            {m.data.audio ? (
+              <div class="m-audio">
+                <audio controls preload="none" src={m.data.audio}></audio>
+                <p class="cite">
+                  {m.data.audioAttribution} · {m.data.audioLicense} ·{' '}
+                  <a class="src-link" href={m.data.audioSource} target="_blank" rel="noopener noreferrer">source ↗</a>
+                </p>
+              </div>
+            ) : (
+              <p class="m-pending">recording pending — audio ships only with verified license, attribution and pronunciation.</p>
+            )}
+            <p class="cite">
+              sources: {m.data.sources.map((s: string, i: number) => (
+                <>
+                  {i > 0 && ' · '}
+                  <a class="src-link" href={searchUrl(s)} target="_blank" rel="noopener noreferrer">{s}</a>
+                </>
+              ))}
+            </p>
+          </div>
+        ))}
+      </section>
+    )}
 
     {galleryImages.length >= 3 && (
       <section class="gallery">
@@ -151,18 +254,24 @@ const galleryJson = JSON.stringify(galleryImages);
           <h2>The Forms</h2>
         </header>
         <div class="forms-row">
-          {forms.map((f) => (
-            <button class="form-card reveal" data-sheet-open={`forms/${f.id}`}>
-              <span class="fc-img">
-                {formImageFor.get(f.id)
-                  ? <img src={formImageFor.get(f.id)} alt={f.data.name} loading="lazy" />
-                  : <img class="mark" src={f.data.glyph} alt="" loading="lazy" />}
-                {SHOW_DRAFTS && f.data.status === 'draft' && <i class="draft-dot"></i>}
-              </span>
-              <b>{String(f.data.order ?? 0).padStart(2, '0')} · {f.data.name}</b>
-              <small>{f.data.represents}</small>
-            </button>
-          ))}
+          {forms.map((f) => {
+            const Card = 'a';
+            return (
+              <Card
+                class="form-card reveal"
+                href={FORM_PAGES.get(f.id) ?? `/religion/mandala/${deityId}/${f.id}`}
+              >
+                <span class="fc-img">
+                  {formImageFor.get(f.id)
+                    ? <img src={formImageFor.get(f.id)} alt={f.data.name} loading="lazy" />
+                    : <img class="mark" src={f.data.glyph} alt="" loading="lazy" />}
+                  {SHOW_DRAFTS && f.data.status === 'draft' && <i class="draft-dot"></i>}
+                </span>
+                <b>{String(f.data.order ?? 0).padStart(2, '0')} · {f.data.name} {FORM_PAGES.has(f.id) && <span class="fc-more">→</span>}</b>
+                <small>{f.data.represents}</small>
+              </Card>
+            );
+          })}
         </div>
       </section>
     )}
@@ -205,6 +314,9 @@ const galleryJson = JSON.stringify(galleryImages);
       <header class="section-head reveal">
         <p class="eyebrow">kṣetra</p>
         <h2>Temples</h2>
+        {renderedTemples.some((t) => t.temple.data.lat != null && t.temple.data.lng != null) && (
+          <p class="section-sub">street imagery almost never enters a sanctum — “the approach” shows the exterior where coverage exists, and nothing where it doesn’t.</p>
+        )}
       </header>
       {renderedTemples.length === 0 ? (
         <p class="pending reveal">temple documentation pending — deity-level temples appear once verified; each form carries its own temple list.</p>
@@ -228,6 +340,11 @@ const galleryJson = JSON.stringify(galleryImages);
                     </>
                   ))}
                 </p>
+                {t.temple.data.lat != null && t.temple.data.lng != null && (
+                  <p class="approach">
+                    <a class="pill" href={`https://www.google.com/maps?layer=c&cbll=${t.temple.data.lat},${t.temple.data.lng}`} target="_blank" rel="noopener noreferrer">view the approach ↗</a>
+                  </p>
+                )}
               </article>
             );
           })}
@@ -237,11 +354,10 @@ const galleryJson = JSON.stringify(galleryImages);
 
     <footer class="deity-end">
       <a class="pill" href="/religion">← return to the worlds</a>
-      <a class="pill" href="/religion/web">the pantheon web ⌘</a>
+      <a class="pill" href="/religion/mandala">the devata mandala ⌘</a>
     </footer>
   </main>
 
-  <DeityPanel />
 </Base>
 
 <style>
@@ -252,6 +368,7 @@ const galleryJson = JSON.stringify(galleryImages);
       radial-gradient(1200px 800px at 50% 10%, var(--ta) 0%, transparent 65%),
       linear-gradient(var(--tb), #08060b);
   }
+  #motes { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
   #chrome-top { position: fixed; top: 1rem; left: 1rem; right: 1rem; display: flex; gap: 0.5rem; z-index: 20; flex-wrap: wrap; }
   .chrome-spacer { flex: 1; }
   .wordmark { color: var(--ink); }
@@ -260,9 +377,86 @@ const galleryJson = JSON.stringify(galleryImages);
   #deity-page { position: relative; z-index: 2; }
 
   /* hero */
-  .hero { min-height: 100vh; position: relative; display: grid; place-items: end start; overflow: hidden; }
+  .hero { min-height: 100vh; position: relative; display: grid; place-items: end start; overflow: hidden; touch-action: pan-y; }
   .hero :global(.hero-img) { position: absolute; inset: 0; }
   .hero :global(.hero-img img) { width: 100%; height: 100%; object-fit: cover; }
+
+  /* the morphing hero — the gallery, upgraded to a living sequence (§1.1) */
+  .hero-morph { position: absolute; inset: 0; cursor: grab; }
+  .hero-morph.dragging { cursor: grabbing; }
+  .morph-img {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    will-change: opacity, transform;
+  }
+  .morph-img.morph-a { opacity: 1; }
+  .morph-defs { position: absolute; }
+  .morph-caption {
+    position: absolute;
+    right: clamp(1.5rem, 6vw, 5rem);
+    bottom: 15vh;
+    max-width: 17rem;
+    text-align: right;
+    z-index: 3;
+    transition: opacity 0.5s ease;
+  }
+  .morph-caption b { display: block; font-family: var(--serif); font-weight: 500; font-size: 1.5rem; color: #efe8d9; text-shadow: 0 1px 20px rgba(0, 0, 0, 0.7); }
+  .morph-caption span { display: block; font-size: 0.8rem; line-height: 1.6; color: #cfc4e0; margin-top: 0.3rem; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.8); }
+  .morph-caption small { display: block; font-family: var(--mono); font-size: 0.56rem; letter-spacing: 0.14em; text-transform: uppercase; color: #9a8fae; margin-top: 0.7rem; }
+  .morph-caption.faded { opacity: 0; }
+  .morph-dots {
+    position: absolute;
+    bottom: 3.4rem; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 0.5rem;
+    z-index: 3;
+  }
+  /* dots are created by JS — must be :global, the scope attribute never lands on them */
+  .morph-dots :global(button) {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(233, 217, 168, 0.28);
+    cursor: pointer;
+    padding: 0;
+    transition: background 0.3s, transform 0.3s;
+  }
+  .morph-dots :global(button.on) { background: var(--amber); transform: scale(1.35); }
+  @media (max-width: 720px) { .morph-caption { display: none; } }
+
+  /* āyudha loadout — the idol explored, not just watched (§1.4) */
+  .ayudhas { padding: 7vh 1.5rem 2vh; text-align: center; }
+  .ayudha-row { display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: center; margin: 1.4rem 0 1.1rem; }
+  .ayudha {
+    font: inherit;
+    color: inherit;
+    display: grid;
+    gap: 0.15rem;
+    background: rgba(12, 8, 18, 0.5);
+    border: 1px solid rgba(233, 217, 168, 0.14);
+    border-radius: 14px;
+    padding: 0.65rem 1.1rem;
+    cursor: pointer;
+    transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.3s, box-shadow 0.4s;
+  }
+  .ayudha:hover { transform: translateY(-4px); border-color: rgba(233, 217, 168, 0.4); }
+  .ayudha.on { border-color: rgba(233, 217, 168, 0.55); box-shadow: 0 0 30px rgba(201, 151, 63, 0.12); }
+  .ay-sk { font-family: var(--serif); font-size: 1.15rem; color: #e9d9a8; }
+  .ayudha b { font-family: var(--mono); font-size: 0.58rem; font-weight: 400; letter-spacing: 0.16em; text-transform: uppercase; color: #a99fb8; }
+  .ayudha.on b { color: #d8cfc0; }
+  .ayudha-line {
+    max-width: 30rem;
+    margin: 0 auto;
+    min-height: 2.6em;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 1.02rem;
+    line-height: 1.6;
+    color: #c9bfd6;
+    transition: opacity 0.35s;
+  }
+  .ayudha-line.swap { opacity: 0; }
   .hero-scrim {
     position: absolute; inset: 0;
     background:
@@ -301,6 +495,50 @@ const galleryJson = JSON.stringify(galleryImages);
   .prose :global(strong) { color: #f4eee1; }
   .prose.small :global(p) { font-size: 0.85rem; line-height: 1.65; color: #c6bfb1; }
 
+  /* vāhana — the mount, given a small character card of its own */
+  .vahana { padding: 0 1.5rem 6vh; }
+  .vahana-card {
+    max-width: 34rem;
+    margin: 0 auto;
+    border: 1px solid rgba(233, 217, 168, 0.16);
+    border-radius: 16px;
+    background: rgba(12, 8, 18, 0.5);
+    padding: 1.4rem 1.6rem;
+    text-align: center;
+  }
+  .vahana-card .eyebrow { justify-content: center; }
+  .vahana-card h2 { font-family: var(--serif); font-weight: 500; font-size: 1.7rem; color: #efe8d9; margin: 0.45rem 0 0.55rem; }
+  .v-sk { font-size: 1.05rem; color: #b9aecd; margin-left: 0.5rem; }
+  .v-line { font-size: 0.9rem; line-height: 1.65; color: #c6bfb1; }
+
+  /* mantra — text first, audio only with provenance */
+  .mantras { padding: 6vh 1.5rem; }
+  .mantra-card {
+    max-width: 36rem;
+    margin: 0 auto 1.2rem;
+    border: 1px solid rgba(233, 217, 168, 0.13);
+    border-radius: 16px;
+    background: rgba(10, 7, 15, 0.55);
+    padding: 1.6rem 1.6rem 1.3rem;
+    text-align: center;
+  }
+  .m-name { font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.24em; text-transform: uppercase; color: #9a8fae; margin-bottom: 0.9rem; }
+  .m-sa { font-family: var(--serif); font-size: clamp(1.5rem, 3.4vw, 2.1rem); color: #f4eee1; line-height: 1.55; }
+  .m-tr { font-style: italic; color: #b9aecd; margin: 0.55rem 0 0.35rem; font-size: 0.95rem; }
+  .m-en { color: #c6bfb1; font-size: 0.88rem; line-height: 1.6; margin-bottom: 0.9rem; }
+  .m-audio audio { width: 100%; margin-bottom: 0.4rem; }
+  .m-pending {
+    font-family: var(--mono);
+    font-size: 0.62rem; letter-spacing: 0.06em;
+    color: #9a8fae;
+    border: 1px dashed #3a3348;
+    border-radius: 8px;
+    padding: 0.5rem 0.7rem;
+    margin-bottom: 0.9rem;
+  }
+
+  .approach { margin-top: 0.8rem; }
+
   .section-head { text-align: center; max-width: 40rem; margin: 0 auto 2.6rem; }
   .section-head h2 { font-family: var(--serif); font-weight: 500; font-size: clamp(2rem, 4.6vw, 3.2rem); color: #efe8d9; margin-top: 0.5rem; }
   .section-sub { color: #a99fb8; font-size: 0.85rem; margin-top: 0.6rem; }
@@ -334,6 +572,8 @@ const galleryJson = JSON.stringify(galleryImages);
     transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.3s;
   }
   .form-card:hover { transform: translateY(-6px); border-color: rgba(233, 217, 168, 0.42); }
+  a.form-card { text-decoration: none; display: block; }
+  .fc-more { color: #c9b98f; font-size: 0.85em; }
   .fc-img { position: relative; display: grid; place-items: center; height: 230px; border-radius: 11px; overflow: hidden; background: radial-gradient(circle at 40% 30%, #221a2e, #110d19); margin-bottom: 0.8rem; }
   .fc-img img { width: 100%; height: 100%; object-fit: cover; filter: saturate(0.88) brightness(0.94); }
   .fc-img img.mark { width: 52px; height: 52px; object-fit: contain; }
@@ -375,6 +615,13 @@ const galleryJson = JSON.stringify(galleryImages);
 <script>
   import * as THREE from 'three';
   import { initSound, omSwell } from '../../scripts/sound';
+  import { initMotes } from '../../scripts/motes';
+
+  /* fireflies, tinted to the abode */
+  {
+    const motesCanvas = document.getElementById('motes') as HTMLCanvasElement;
+    initMotes(motesCanvas, { color: motesCanvas.dataset.glow, count: 85, up: true });
+  }
 
   /* reveals */
   const io = new IntersectionObserver(
@@ -386,6 +633,152 @@ const galleryJson = JSON.stringify(galleryImages);
   /* sound: toggle + a low om as the page opens (if enabled) */
   initSound(document.querySelector('[data-sound-toggle]')!, 'devata');
   addEventListener('pointerdown', () => setTimeout(omSwell, 300), { once: true });
+
+  /* ---------- morphing hero: forms dissolve into one another (§1.1) ---------- */
+  const morph = document.getElementById('hero-morph');
+  if (morph) {
+    type Frame = { src: string; attribution: string; license: string; source: string; label: string; line: string };
+    const frames: Frame[] = JSON.parse(morph.dataset.frames!);
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const imgA = morph.querySelector<HTMLImageElement>('.morph-a')!;
+    const imgB = morph.querySelector<HTMLImageElement>('.morph-b')!;
+    const dispA = document.querySelector<SVGFEDisplacementMapElement>('#morphA feDisplacementMap')!;
+    const dispB = document.querySelector<SVGFEDisplacementMapElement>('#morphB feDisplacementMap')!;
+    const caption = document.getElementById('morph-caption')!;
+    const credit = document.getElementById('hero-credit');
+    const dotsWrap = document.getElementById('morph-dots')!;
+
+    frames.forEach((f) => { new Image().src = f.src; }); // warm the cache
+
+    const dots = frames.map((_, i) => {
+      const d = document.createElement('button');
+      d.type = 'button';
+      d.title = frames[i].label;
+      if (i === 0) d.classList.add('on');
+      d.addEventListener('click', () => goTo(i));
+      dotsWrap.appendChild(d);
+      return d;
+    });
+
+    /* layer bookkeeping: which img element currently faces the visitor */
+    let top: { img: HTMLImageElement; disp: SVGFEDisplacementMapElement; id: string } =
+      { img: imgA, disp: dispA, id: 'morphA' };
+    let back: typeof top = { img: imgB, disp: dispB, id: 'morphB' };
+    let cur = 0;
+    let animating = false;
+    let dir = 1;
+
+    const DUR = reducedMotion ? 500 : 1700;
+    const SCALE = 170;
+    const easeInOut = (t: number) => t * t * (3 - 2 * t);
+
+    function setMeta(i: number) {
+      const f = frames[i];
+      caption.querySelector('b')!.textContent = f.label;
+      caption.querySelector('span')!.textContent = f.line;
+      if (credit) {
+        credit.innerHTML = '';
+        credit.append(`${f.attribution} · ${f.license} · `);
+        const a = document.createElement('a');
+        a.className = 'src-link';
+        a.href = f.source;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = 'source ↗';
+        credit.appendChild(a);
+      }
+      dots.forEach((d, k) => d.classList.toggle('on', k === i));
+    }
+
+    function goTo(next: number) {
+      next = ((next % frames.length) + frames.length) % frames.length;
+      if (animating || next === cur) return;
+      animating = true;
+      dir = next > cur || (cur === frames.length - 1 && next === 0) ? 1 : -1;
+      caption.classList.add('faded');
+
+      back.img.src = frames[next].src;
+      const start = () => {
+        back.img.style.filter = reducedMotion ? 'none' : `url(#${back.id})`;
+        top.img.style.filter = reducedMotion ? 'none' : `url(#${top.id})`;
+        const t0 = performance.now();
+        const tick = (now: number) => {
+          const k = easeInOut(Math.min(1, (now - t0) / DUR));
+          if (!reducedMotion) {
+            /* the outgoing form scatters into shimmer while the incoming one
+               assembles out of the same noise field — directional, not a flat fade */
+            top.disp.scale.baseVal = SCALE * k;
+            back.disp.scale.baseVal = SCALE * (1 - k);
+            top.img.style.transform = `translateX(${dir * 26 * k}px) scale(${1 + 0.04 * k})`;
+            back.img.style.transform = `translateX(${dir * -26 * (1 - k)}px) scale(${1 + 0.04 * (1 - k)})`;
+          }
+          top.img.style.opacity = String(1 - k);
+          back.img.style.opacity = String(k);
+          if (k >= 0.5 && caption.classList.contains('faded')) {
+            setMeta(next);
+            caption.classList.remove('faded');
+          }
+          if (k < 1) requestAnimationFrame(tick);
+          else {
+            back.img.style.filter = 'none';
+            back.img.style.transform = 'none';
+            [top, back] = [back, top];
+            cur = next;
+            animating = false;
+          }
+        };
+        requestAnimationFrame(tick);
+      };
+      if (back.img.complete && back.img.naturalWidth) start();
+      else back.img.onload = () => start();
+    }
+
+    /* auto-advance until the visitor takes the reins */
+    let auto: ReturnType<typeof setInterval> | null = reducedMotion
+      ? null
+      : setInterval(() => goTo(cur + 1), 8000);
+    const takeReins = () => {
+      if (auto) { clearInterval(auto); auto = null; }
+    };
+    dotsWrap.addEventListener('pointerdown', takeReins);
+
+    /* drag to scrub between forms */
+    let dragX: number | null = null;
+    morph.addEventListener('pointerdown', (e) => {
+      dragX = e.clientX;
+      morph.classList.add('dragging');
+    });
+    addEventListener('pointerup', (e) => {
+      morph.classList.remove('dragging');
+      if (dragX === null) return;
+      const dx = e.clientX - dragX;
+      dragX = null;
+      if (Math.abs(dx) > 48) {
+        takeReins();
+        goTo(cur + (dx < 0 ? 1 : -1));
+      }
+    });
+  }
+
+  /* ---------- āyudha loadout ---------- */
+  const ayRow = document.getElementById('ayudha-row');
+  if (ayRow) {
+    const line = document.getElementById('ayudha-line')!;
+    const lines: string[] = JSON.parse(line.dataset.lines!);
+    const items = [...ayRow.querySelectorAll<HTMLButtonElement>('.ayudha')];
+    const pick = (i: number) => {
+      items.forEach((b, k) => b.classList.toggle('on', k === i));
+      line.classList.add('swap');
+      setTimeout(() => {
+        line.textContent = lines[i];
+        line.classList.remove('swap');
+      }, 200);
+    };
+    items.forEach((b, i) => {
+      b.addEventListener('click', () => pick(i));
+      b.addEventListener('pointerenter', () => pick(i));
+    });
+  }
 
   /* ---------- the floating ring gallery (pahari-style) ---------- */
   const canvas = document.getElementById('ring') as HTMLCanvasElement | null;

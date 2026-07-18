@@ -2,6 +2,7 @@
 name: Hanuman
 sanskrit: हनुमान्
 epithet: The Devoted Servant
+line: Strength that kneels — devotion without limit
 tier: 2
 glyph: /glyphs/hanuman.svg
 loka: bhuloka

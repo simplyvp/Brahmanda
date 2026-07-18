@@ -2,9 +2,14 @@
 name: Surya
 sanskrit: सूर्य
 epithet: The Sun God
+line: The eye of day, riding seven horses
 tier: 2
 glyph: /glyphs/surya.svg
 loka: svarloka
+vahana:
+  name: The seven-horse chariot
+  sanskrit: सप्ताश्व
+  represents: Seven horses driven by Aruna, the dawn — often read as the seven Vedic metres, or the seven days drawn behind the sun.
 status: draft
 ---
 

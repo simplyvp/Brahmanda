@@ -2,10 +2,21 @@
 name: Ayyappan
 sanskrit: അയ്യപ്പൻ
 epithet: Lord of Sabarimala
+line: Born of two gods, lord of the pilgrim hill
+kin:
+  - deity: shiva
+    relation: parent
+  - deity: vishnu
+    relation: parent
+    note: As Mohinī, Vishnu's enchanting form
 tier: 2
 glyph: /glyphs/ayyappan.svg
 loka: bhuloka
 lokaNote: Sabarimala, in the hills of Kerala, is his earthly abode.
+vahana:
+  name: The tigress
+  sanskrit: व्याघ्री
+  represents: The tigress he rode home from the forest — the impossible errand returned fulfilled; wild power stilled by tapas.
 status: draft
 ---
 
