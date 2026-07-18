@@ -3,7 +3,7 @@ import { defineConfig } from 'astro/config';
 import vercel from '@astrojs/vercel';
 
 export default defineConfig({
-  site: 'https://brahmanda.example.com',
+  site: 'https://maha-brahmanda.vercel.app',
   // Vercel (decision 2026-07-10): the site stays fully prerendered; only the
   // God Chat endpoint (src/pages/api/gita-chat.ts, prerender=false) runs as
   // a serverless function.
